@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>DBGA 설계사 (체험용)</title>
+<style>
+/* DBGA 체험용 시안 공통 스타일 — 기획서 v3.1 기준 (청록 + 주황, Pretendard) */
+:root{
+  --teal:#128f7e; --teal-d:#0c7566; --teal-l:#e7f4f1; --teal-ll:#f2faf8;
+  --orange:#ef8a2b; --orange-l:#fff3e6;
+  --red:#e5484d; --red-l:#fdecec;
+  --blue:#2f6fe4; --blue-l:#eaf1fd;
+  --purple:#7c5cd6; --purple-l:#f0ebfc;
+  --gray:#6b7280; --gray-l:#f1f2f4;
+  --bg:#f5f6f8; --line:#e4e7eb; --line-d:#d3d7dd;
+  --text:#1f2937; --sub:#6b7280; --sub2:#9aa1ab;
+  --gnb:64px; --lnb:200px; --radius:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{font-family:Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+  font-size:14px;line-height:1.5;color:var(--text);background:var(--bg);word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:inherit;text-decoration:none}
+img{max-width:100%}
+ul{list-style:none}
+.hide{display:none!important}
+
+/* ---------- 로그인 ---------- */
+.login-wrap{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-box{display:flex;width:100%;max-width:880px;min-height:460px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.05)}
+.login-side{flex:0 0 42%;background:var(--teal);color:#fff;padding:44px 32px;display:flex;flex-direction:column}
+.login-side h2{font-size:24px}
+.login-side p{font-size:13px;margin-top:10px;opacity:.95}
+.login-form{flex:1;padding:44px 40px;display:flex;flex-direction:column;justify-content:center}
+.login-form h1{font-size:22px}
+.login-form .desc{color:var(--sub);font-size:13px;margin:4px 0 22px}
+.login-help{margin-top:22px;font-size:12px;color:var(--sub)}
+.login-help b{color:var(--text)}
+.demo-hint{margin-top:14px;font-size:12px;background:var(--orange-l);color:#9a5410;border-radius:8px;padding:8px 12px}
+
+/* ---------- 폼 ---------- */
+.field{margin-bottom:14px}
+.field>label,.flabel{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.req{color:var(--red);margin-left:2px}
+.inp,.sel,.txa{width:100%;height:42px;border:1px solid var(--line-d);border-radius:8px;padding:0 12px;background:#fff;outline:none;min-width:0}
+.txa{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
+.sel{appearance:none;-webkit-appearance:none;padding-right:30px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7280'/%3E%3C/svg%3E") no-repeat right 12px center}
+.inp:focus,.sel:focus,.txa:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(18,143,126,.12)}
+.inp[readonly],.inp:disabled{background:var(--gray-l);color:var(--sub)}
+.inp-wrap{position:relative}
+.inp-wrap .inp{padding-right:52px}
+.inp-wrap .suffix{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--sub)}
+.row-inline{display:flex;gap:8px;align-items:center}
+.row-inline>.inp,.row-inline>.sel{flex:1}
+.err-box{background:var(--red-l);color:var(--red);font-size:12px;padding:10px 12px;border-radius:8px;margin-bottom:12px}
+.ok-box{background:var(--teal-l);color:var(--teal-d);font-size:12px;padding:10px 12px;border-radius:8px;margin-bottom:12px}
+.info-box{background:var(--gray-l);color:var(--sub);font-size:12px;padding:10px 12px;border-radius:8px}
+.warn-box{background:var(--orange-l);color:#9a5410;font-size:12px;padding:10px 12px;border-radius:8px}
+.chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px}
+.chk input{width:16px;height:16px;accent-color:var(--teal)}
+.radio-group{display:flex;flex-wrap:wrap;gap:8px}
+.radio-group label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-d);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;background:#fff}
+.radio-group input{accent-color:var(--teal)}
+.radio-group label:has(input:checked){border-color:var(--teal);background:var(--teal-ll);color:var(--teal-d);font-weight:600}
+
+/* ---------- 버튼 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 16px;border-radius:8px;font-size:13px;font-weight:600;border:1px solid var(--line-d);background:#fff;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--gray-l)}
+.btn-primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn-primary:hover{background:var(--teal-d)}
+.btn-danger{color:var(--red);border-color:#f3b9bb;background:#fff}
+.btn-danger:hover{background:var(--red-l)}
+.btn-orange{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn-sm{height:30px;padding:0 10px;font-size:12px;border-radius:6px}
+.btn-lg{height:48px;font-size:15px;width:100%}
+.btn:disabled,.btn.disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+.ro{opacity:.45;cursor:not-allowed!important}
+.link{color:var(--teal);font-weight:600;font-size:13px;white-space:nowrap}
+.link:hover{text-decoration:underline}
+.link-plain{color:var(--teal);cursor:pointer}
+.link-plain:hover{text-decoration:underline}
+
+/* ---------- 배지 ---------- */
+.bdg{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--gray-l);color:var(--gray)}
+.bdg-teal{background:var(--teal-l);color:var(--teal-d)}
+.bdg-orange{background:var(--orange-l);color:#c76a12}
+.bdg-red{background:var(--red-l);color:var(--red)}
+.bdg-blue{background:var(--blue-l);color:var(--blue)}
+.bdg-purple{background:var(--purple-l);color:var(--purple)}
+.bdg-solid{background:var(--teal);color:#fff}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sub2);flex:0 0 8px}
+.dot-teal{background:var(--teal)}.dot-orange{background:var(--orange)}.dot-red{background:var(--red)}
+
+/* ---------- 앱 틀 (GNB · LNB) ---------- */
+.gnb{position:fixed;top:0;left:0;right:0;height:var(--gnb);background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 20px;z-index:50}
+.gnb .menu-btn{display:none;width:38px;height:38px;border-radius:8px;align-items:center;justify-content:center}
+.gnb .menu-btn:hover{background:var(--gray-l)}
+.portal-tag{font-size:13px;font-weight:700;background:var(--teal-l);color:var(--teal-d);padding:4px 10px;border-radius:14px;white-space:nowrap}
+.gsearch{flex:1;max-width:360px;position:relative}
+.gsearch input{width:100%;height:38px;border:1px solid var(--line-d);border-radius:8px;padding:0 12px 0 34px;outline:none;background:#fff}
+.gsearch input:focus{border-color:var(--teal)}
+.gsearch svg{position:absolute;left:11px;top:50%;transform:translateY(-50%)}
+.gnb-right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.icon-btn{position:relative;width:38px;height:38px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px}
+.icon-btn:hover{background:var(--gray-l)}
+.icon-btn .cnt{position:absolute;top:3px;right:3px;min-width:16px;height:16px;border-radius:8px;background:var(--orange);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.user{display:flex;align-items:center;gap:8px;cursor:pointer;border-radius:8px;padding:4px 6px}
+.user:hover{background:var(--gray-l)}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--teal);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 34px}
+.user .nm{font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap}
+.user .rl{font-size:11px;color:var(--sub);white-space:nowrap}
+.lnb{position:fixed;top:var(--gnb);left:0;bottom:0;width:var(--lnb);background:#fff;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;z-index:40;overflow-y:auto}
+.lnb a{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:8px;color:#374151;font-size:14px;margin-bottom:4px;white-space:nowrap}
+.lnb a:hover{background:var(--gray-l)}
+.lnb a.on{background:var(--teal-l);color:var(--teal-d);font-weight:700}
+.lnb .sub{padding-left:40px;height:34px;font-size:13px;color:var(--sub)}
+.lnb .sub.on{background:none;color:var(--teal-d)}
+.lnb .bottom{margin-top:auto;color:var(--sub);font-size:13px}
+.lnb-dim{display:none}
+.main{margin-left:var(--lnb);padding:calc(var(--gnb) + 20px) 24px 40px;min-height:100vh}
+.crumb{font-size:12px;color:var(--sub2);margin-bottom:4px}
+.crumb span+span:before{content:"›";margin:0 6px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.page-head h1{font-size:22px;line-height:1.35}
+.page-head .desc{font-size:13px;color:var(--sub);margin-top:2px}
+.page-head .acts{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- 카드 · 그리드 ---------- */
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.card-h h3{font-size:15px;display:flex;align-items:center;gap:8px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.gc-a{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.gc-b{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+.gc-c{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}
+.gc-d{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+.gc-e{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start}
+.sticky-col{position:sticky;top:calc(var(--gnb) + 16px)}
+.keep3{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px}
+.keep2{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+.mb16{margin-bottom:16px}.mb12{margin-bottom:12px}.mb8{margin-bottom:8px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
+.muted{color:var(--sub)}.small{font-size:12px}.bold{font-weight:700}.tr{text-align:right}.tc{text-align:center}
+.t-teal{color:var(--teal)}.t-red{color:var(--red)}.t-orange{color:var(--orange)}
+.flex{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;cursor:pointer;min-width:0;transition:border-color .15s}
+.kpi:hover{border-color:var(--teal)}
+.kpi .l{font-size:12.5px;color:var(--sub)}
+.kpi .v{font-size:26px;font-weight:800;line-height:1.3}
+.kpi .s{font-size:11.5px;color:var(--sub);white-space:normal}
+.kpi.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.kpi.on .l,.kpi.on .s{color:rgba(255,255,255,.9)}
+
+/* 상태별 보기 카드 (목록 공통) */
+.stat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:12px}
+.stat-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-align:left;min-width:0}
+.stat-card .l{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-card .v{font-size:22px;font-weight:800;line-height:1.3}
+.stat-card:hover{border-color:var(--teal)}
+.stat-card.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.stat-card.on .l{color:rgba(255,255,255,.9)}
+
+/* 조회 조건 */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.filters .sel,.filters .inp{height:36px;width:auto;min-width:130px;font-size:13px}
+.filters .inp.search{flex:1;min-width:180px}
+.filters .btn{height:36px}
+
+.sel-acts{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---------- 표 ---------- */
+.tbl-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:#fff}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{background:#f7f8fa;color:#4b5563;font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid #eef0f2;white-space:nowrap;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr.clk{cursor:pointer}
+.tbl tbody tr.clk:hover td{background:var(--teal-ll)}
+.tbl tbody tr.sel td{background:var(--teal-l)}
+.tbl .num{text-align:right}
+.tbl td .sub{display:block;font-size:11.5px;color:var(--sub2)}
+.tbl input[type=checkbox]{width:16px;height:16px;accent-color:var(--teal);vertical-align:middle}
+.empty{padding:40px 10px;text-align:center;color:var(--sub)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap}
+.pager .sel{height:32px;width:auto;font-size:12px}
+.pages{display:flex;gap:4px}
+.pages button{min-width:30px;height:30px;border-radius:6px;font-size:13px;color:var(--sub)}
+.pages button.on{background:var(--teal);color:#fff;font-weight:700}
+.pages button:hover:not(.on){background:var(--gray-l)}
+.bar{height:6px;background:#e9ecef;border-radius:3px;overflow:hidden;min-width:60px}
+.bar>i{display:block;height:100%;background:var(--teal)}
+
+/* 정보 목록 */
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px;font-size:13px}
+.kv dt{color:var(--sub)}
+.kv dd{font-weight:500;min-width:0}
+.sum-list li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px}
+.sum-list li.hr{border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.sum-list li b{white-space:nowrap}
+.timeline li{position:relative;padding:0 0 12px 20px;font-size:13px}
+.timeline li:before{content:"";position:absolute;left:4px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--line-d)}
+.timeline li:after{content:"";position:absolute;left:7.5px;top:16px;bottom:0;width:1px;background:var(--line)}
+.timeline li:last-child:after{display:none}
+.timeline li.on:before{background:var(--teal)}
+.alarm-list li{display:flex;gap:10px;padding:8px 0;align-items:flex-start;cursor:pointer}
+.alarm-list li .dot{margin-top:7px}
+.alarm-list li .t{font-weight:600;font-size:13px}
+.alarm-list li .m{font-size:11.5px;color:var(--sub2)}
+.alarm-list li:hover .t{color:var(--teal-d)}
+
+/* 탭 */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tabs button{height:40px;padding:0 14px;font-size:14px;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button.on{color:var(--teal-d);border-color:var(--teal);font-weight:700}
+.seg{display:inline-flex;background:var(--gray-l);border-radius:8px;padding:3px}
+.seg button{height:30px;padding:0 12px;border-radius:6px;font-size:12.5px;color:var(--sub);white-space:nowrap}
+.seg button.on{background:#fff;color:var(--teal-d);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* ---------- 모달 ---------- */
+.modal-bg{position:fixed;inset:0;background:rgba(17,24,39,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .15s}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:520px;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.2);min-width:0}
+.modal.w640{max-width:640px}.modal.w760{max-width:760px}.modal.w900{max-width:900px}.modal.w1100{max-width:1100px}
+.modal-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 22px 12px;border-bottom:1px solid var(--line)}
+.modal-h h2{font-size:18px}
+.modal-h .sub{font-size:12px;color:var(--sub);margin-top:2px}
+.modal-x{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:0 0 32px;font-size:20px;color:var(--sub)}
+.modal-x:hover{background:var(--gray-l)}
+.modal-b{padding:18px 22px;overflow-y:auto;flex:1;min-height:0}
+.modal-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* 알림 패널 */
+.panel{position:fixed;top:calc(var(--gnb) - 4px);right:16px;width:360px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.12);z-index:90;display:flex;flex-direction:column;max-height:70vh}
+.panel-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.panel-b{overflow-y:auto;padding:4px 16px 12px}
+.panel-b .alarm-list li{border-bottom:1px solid #f0f1f3}
+.panel-b .alarm-list li.read .t{color:var(--sub);font-weight:500}
+
+/* 토스트 */
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#111827;color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;z-index:300;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:fade .2s}
+
+/* 달력(일정) */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.cal>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:96px;padding:6px;font-size:12px;min-width:0;background:#fff}
+.cal .hd{min-height:auto;text-align:center;background:#f7f8fa;font-weight:600;color:#4b5563;padding:8px 4px}
+.cal .d{font-weight:700;margin-bottom:4px}
+.cal .out{background:#fafbfc;color:var(--sub2)}
+.cal .today .d{color:#fff;background:var(--teal);border-radius:10px;display:inline-block;padding:0 7px}
+.cal .ev{display:block;width:100%;text-align:left;background:var(--teal-l);color:var(--teal-d);border-radius:4px;padding:2px 5px;margin-bottom:3px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal .ev.org{background:var(--orange-l);color:#c76a12}
+.cal .sun .d{color:var(--red)}
+.week-list .day{border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:10px}
+.week-list .day-h{padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700;display:flex;justify-content:space-between}
+.week-list .day-h.today{color:var(--teal-d);background:var(--teal-ll);border-radius:10px 10px 0 0}
+.week-list .ev-row{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid #f0f1f3;cursor:pointer;flex-wrap:wrap}
+.week-list .ev-row:last-child{border-bottom:0}
+.week-list .ev-row:hover{background:var(--teal-ll)}
+.week-list .none{padding:10px 14px;color:var(--sub2);font-size:12.5px}
+
+/* DB 상세 팝업 */
+.dbd-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.dbd-body{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,.9fr);gap:12px}
+.dbd-tabs{display:flex;flex-direction:column;gap:4px;background:#f7f8fa;border-radius:10px;padding:8px}
+.dbd-tabs button{height:36px;border-radius:8px;font-size:13px;color:#4b5563;position:relative;white-space:nowrap}
+.dbd-tabs button.on{background:var(--teal);color:#fff;font-weight:700}
+.dbd-tabs button:hover:not(.on){background:#eceef1}
+.state-circle{width:58px;height:58px;border-radius:50%;background:var(--teal);color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex:0 0 58px;text-align:center;line-height:1.2}
+.contact-box{background:var(--teal);color:#fff;border-radius:10px;padding:12px 14px}
+.contact-box .num{font-size:17px;font-weight:800;color:#ffe08a}
+.contact-box .btn-w{background:#fff;color:var(--teal-d);border-radius:14px;height:28px;padding:0 12px;font-size:12px;font-weight:700}
+.player{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.player .track{height:4px;background:#e5e7eb;border-radius:2px;position:relative;flex:1}
+.player .track i{position:absolute;left:0;top:0;bottom:0;width:35%;background:var(--teal);border-radius:2px}
+.edit-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f1f3;font-size:13px}
+.edit-row .k{color:var(--sub)}
+.edit-row .v{min-width:0}
+.edit-row.editing{background:var(--teal-ll);margin:0 -8px;padding:8px}
+.chat{display:flex;flex-direction:column;gap:10px;padding:4px 2px;overflow-y:auto;max-height:420px}
+.bubble{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;font-size:12.5px}
+.bubble .meta{font-size:11px;color:var(--sub2);text-align:right;margin-bottom:2px}
+.bubble .st{font-weight:700;color:var(--teal-d)}
+.bubble.sch{background:var(--blue-l);border-color:#c9dbfb}
+.bubble.sch .st{color:var(--blue)}
+.dropzone{border:2px dashed var(--line-d);border-radius:10px;padding:22px;text-align:center;color:var(--sub);font-size:13px;cursor:pointer;background:#fafbfc}
+.dropzone:hover{border-color:var(--teal);color:var(--teal-d)}
+
+/* 조직도 */
+.tree li{padding-left:18px;position:relative}
+.tree>li{padding-left:0}
+.tree .node{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.tree .node:hover{background:var(--gray-l)}
+.tree .node.on{background:var(--teal-l);color:var(--teal-d);font-weight:700}
+.tree .node .c{margin-left:auto;font-size:12px;color:var(--sub)}
+
+.bdg-dark{background:#1f2937;color:#fff}
+.pw-rules{margin:4px 0 12px}
+.pw-rules li{font-size:12.5px;color:var(--sub2);padding:2px 0}
+.pw-rules li.ok{color:var(--teal);font-weight:600}
+.only-m{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:28px;padding:0 12px;border-radius:14px;border:1px solid var(--line-d);background:#fff;font-size:12px;white-space:nowrap}
+.chip.on{background:#1f2937;border-color:#1f2937;color:#fff}
+.file-row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px;font-size:13px;min-width:0}
+.file-row .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.file-row .fm{font-size:11.5px;color:var(--sub2);white-space:nowrap}
+.file-row.playing{background:var(--teal-ll);border-color:#bfe3dc}
+.mini-btn{width:30px;height:30px;border-radius:6px;background:var(--teal-l);color:var(--teal-d);display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;font-size:13px;font-weight:700}
+.mini-btn:hover{background:#d3ece6}
+.mini-btn.x{background:var(--gray-l);color:var(--sub)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.steps span{padding:4px 10px;border-radius:12px;background:var(--gray-l);color:var(--sub)}
+.steps span.on{background:var(--teal-l);color:var(--teal-d);font-weight:700}
+.steps span.bad{background:var(--red-l);color:var(--red);font-weight:700}
+.steps i{color:var(--sub2);font-style:normal}
+.week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.week-grid .col{border-right:1px solid var(--line);min-height:300px;display:flex;flex-direction:column;min-width:0;cursor:pointer}
+.week-grid .col:last-child{border-right:0}
+.week-grid .col-h{padding:8px;text-align:center;border-bottom:1px solid var(--line);background:#f7f8fa}
+.week-grid .col-h .wd{font-size:12px;color:var(--sub)}
+.week-grid .col-h .dd{font-size:18px;font-weight:800}
+.week-grid .col.today .col-h{background:var(--teal-l)}
+.week-grid .col.today .dd{color:#fff;background:var(--teal);border-radius:50%;width:32px;height:32px;line-height:32px;margin:0 auto}
+.week-grid .col.sat .dd{color:var(--blue)}
+.week-grid .col.sun .dd,.week-grid .col.hol .dd{color:var(--red)}
+.week-grid .col-b{padding:6px;flex:1;display:flex;flex-direction:column;gap:6px}
+.week-grid .ev{border:1px solid var(--line);border-left:3px solid var(--teal);border-radius:6px;padding:6px 7px;font-size:11.5px;background:#fff;text-align:left;width:100%;min-width:0}
+.week-grid .ev.org{border-left-color:var(--orange)}
+.week-grid .ev.cxl{border-left-color:var(--sub2);color:var(--sub2);text-decoration:line-through}
+.week-grid .ev b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.week-grid .none{font-size:11.5px;color:var(--sub2);text-align:center;margin-top:8px}
+.cal .hol .d{color:var(--red)}
+.cal .hol{background:#fff6f6}
+.cal .hn{font-size:10.5px;color:var(--red);margin-left:4px;font-weight:500}
+.cal .ev.cxl{background:var(--gray-l);color:var(--sub2);text-decoration:line-through}
+.cal .day{cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--sub);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.modal.mview{max-width:420px}
+.modal.mview .dbd-top,.modal.mview .dbd-body{grid-template-columns:minmax(0,1fr)}
+.modal.mview .dbd-top>:first-child,.modal.mview .dbd-body>:last-child{grid-column:auto}
+.modal.mview .dbd-tabs{flex-direction:row;overflow-x:auto}
+.modal.mview .dbd-tabs button{padding:0 12px;flex:0 0 auto}
+.modal.mview .dbd-head-info{display:none}
+.dbd-head-info{display:flex;gap:18px;flex-wrap:wrap;font-size:12px}
+.dbd-head-info div{white-space:nowrap}
+.dbd-head-info b{display:block;font-size:13px}
+.new-dot{position:absolute;top:4px;right:8px;width:16px;height:16px;border-radius:50%;background:var(--orange);color:#fff;font-size:9px;line-height:16px;text-align:center}
+
+/* ---------- 반응형: 태블릿 ---------- */
+@media (max-width:1180px){
+  .g5{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dbd-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .dbd-top>:first-child{grid-column:1/-1}
+  .dbd-body{grid-template-columns:110px minmax(0,1fr)}
+  .dbd-body>:last-child{grid-column:1/-1}
+}
+@media (max-width:900px){
+  .gc-a,.gc-b,.gc-c,.gc-d,.gc-e{grid-template-columns:minmax(0,1fr)}
+  .sticky-col{position:static}
+}
+@media (max-width:1024px){
+  .gnb .menu-btn{display:inline-flex}
+  .gsearch{display:none}
+  .lnb{transform:translateX(-100%);transition:transform .2s;width:240px;z-index:60;top:0;padding-top:20px}
+  body.lnb-open .lnb{transform:none;box-shadow:4px 0 24px rgba(0,0,0,.15)}
+  body.lnb-open .lnb-dim{display:block;position:fixed;inset:0;background:rgba(17,24,39,.4);z-index:55}
+  .main{margin-left:0;padding:calc(var(--gnb) + 16px) 16px 32px}
+  .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* ---------- 반응형: 휴대폰 ---------- */
+@media (max-width:640px){
+  :root{--gnb:56px}
+  body{font-size:14px}
+  .gnb{padding:0 10px;gap:6px}
+  .user .nm,.user .rl{display:none}
+  .gnb-right{gap:4px}
+  .main{padding:calc(var(--gnb) + 12px) 12px 28px}
+  .page-head h1{font-size:19px}
+  .page-head .acts{width:100%}
+  .page-head .acts .btn{flex:1}
+  .g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}
+  .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g5>:first-child{grid-column:1/-1}
+  .card{padding:14px}
+  .kpi{padding:12px 14px}
+  .kpi .v{font-size:22px}
+  .stat-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .stat-card{padding:8px 10px}
+  .stat-card .v{font-size:18px}
+  .filters .sel,.filters .inp{flex:1 1 calc(50% - 4px);min-width:0}
+  .filters .inp.search{flex:1 1 100%}
+  .filters .btn{flex:1 1 auto}
+  .sel-acts{width:100%;margin-left:0}
+  .sel-acts .btn{flex:1 1 auto}
+  .filters .chip{height:36px}
+  .modal-bg{padding:0;align-items:flex-end}
+  .modal,.modal.w640,.modal.w760,.modal.w900,.modal.w1100{max-width:100%;border-radius:16px 16px 0 0;max-height:92vh;max-height:92dvh}
+  .modal.full{height:100vh;height:100dvh;max-height:100dvh;border-radius:0}
+  .modal-h{padding:14px 16px 10px}
+  .modal-b{padding:14px 16px}
+  .modal-f{padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+  .modal-f .btn{flex:1}
+  .kv{grid-template-columns:96px minmax(0,1fr)}
+  .login-wrap{padding:0;align-items:stretch}
+  .login-box{flex-direction:column;border-radius:0;border:0;min-height:100vh;min-height:100dvh}
+  .login-side{flex:none;padding:24px 20px}
+  .login-side h2{font-size:20px}
+  .login-form{padding:24px 20px;justify-content:flex-start}
+  .dbd-top{grid-template-columns:minmax(0,1fr)}
+  .dbd-body{grid-template-columns:minmax(0,1fr)}
+  .dbd-tabs{flex-direction:row;overflow-x:auto;padding:6px}
+  .dbd-tabs button{padding:0 12px;flex:0 0 auto}
+  .edit-row{grid-template-columns:80px minmax(0,1fr) auto}
+  .cal>div{min-height:64px;padding:3px}
+  .cal .ev{font-size:10px;padding:1px 3px}
+  .panel{right:8px;left:8px;width:auto;max-width:none}
+  .tabs button{padding:0 10px;font-size:13px}
+  .pager{justify-content:center}
+  .as-box{flex-direction:column;align-items:flex-start!important;gap:2px;padding:10px 12px!important}
+  .only-pc{display:none!important}
+  .only-m{display:block}
+  .dbd-head-info{gap:10px}
+  .file-row{flex-wrap:wrap}
+}
+@media (max-width:360px){
+  .stat-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* DBGA 체험용 시안 공통 동작 — 화면 이동(#주소), 팝업, 알림, 목록(상태 카드 · 15개씩 보기) */
+(function(){
+'use strict';
+
+/* ---------- 아이콘 ---------- */
+const P = {
+  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  shield:'<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>',
+  bell:'<path d="M18 16V11a6 6 0 1 0-12 0v5l-2 2h16z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  building:'<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/>',
+  userplus:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  logout:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+};
+function icon(n, size, color){
+  return '<svg width="'+(size||18)+'" height="'+(size||18)+'" viewBox="0 0 24 24" fill="none" stroke="'+(color||'currentColor')+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[n]||'')+'</svg>';
+}
+
+/* ---------- 날짜 (오늘 기준으로 예시 날짜를 만듦) ---------- */
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+const WD = ['일','월','화','수','목','금','토'];
+function pad(n){return (n<10?'0':'')+n}
+function dOff(off){const d=new Date(TODAY); d.setDate(d.getDate()+off); return d}
+function fmt(d, withWd){return d.getFullYear()+'.'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+(withWd?' ('+WD[d.getDay()]+')':'')}
+function D(off, time){return fmt(dOff(off))+(time?' '+time:'')}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parseD(s){const m=String(s).match(/(\d{4})[.\-](\d{1,2})[.\-](\d{1,2})/); return m?new Date(+m[1],+m[2]-1,+m[3]):null}
+function nowStr(){const n=new Date(); return fmt(n)+' '+pad(n.getHours())+':'+pad(n.getMinutes())}
+
+/* ---------- 도우미 ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function won(n){return Number(n||0).toLocaleString('ko-KR')+'원'}
+function num(n){return Number(n||0).toLocaleString('ko-KR')}
+function $(s,r){return (r||document).querySelector(s)}
+function $$(s,r){return Array.from((r||document).querySelectorAll(s))}
+function attrs(o){return Object.keys(o||{}).map(k=>o[k]==null?'':' '+k+'="'+esc(o[k])+'"').join('')}
+
+const App = window.App = {
+  cfg:{}, routes:{}, modals:{}, actions:{}, ui:{}, data:{},
+  icon, esc, won, num, D, dOff, fmt, iso, parseD, nowStr, TODAY, WD, pad, $, $$, attrs,
+  stack:[]
+};
+
+/* ---------- 상태 저장 (새로고침해도 로그인 유지) ---------- */
+function ssKey(k){return 'dbga_'+App.cfg.portal+'_'+k}
+App.isLogin = function(){return sessionStorage.getItem(ssKey('login'))==='2'};
+App.setLogin = function(v){ if(v) sessionStorage.setItem(ssKey('login'),v); else sessionStorage.removeItem(ssKey('login')); };
+App.loginStep = function(){return sessionStorage.getItem(ssKey('login'))};
+
+/* ---------- 화면 이동 ---------- */
+App.parseHash = function(){
+  const h = (location.hash||'').replace(/^#\/?/,'');
+  const [path, qs] = h.split('?');
+  const q = {}; (qs||'').split('&').forEach(p=>{ if(!p) return; const [k,v]=p.split('='); q[decodeURIComponent(k)]=decodeURIComponent(v||''); });
+  return {path:path||'', q};
+};
+App.go = function(hash){
+  if(!hash) return;
+  if(hash.charAt(0)!=='#') hash='#'+hash;
+  if(location.hash===hash) App.render(); else location.hash = hash;
+};
+App.render = function(keepScroll){
+  App.closeAllModals(); App.closePanel(); document.body.classList.remove('lnb-open');
+  let {path, q} = App.parseHash();
+  const open = ['login','auth'];
+  if(!App.isLogin() && open.indexOf(path)<0){ location.replace('#/login'); return; }
+  if(App.isLogin() && open.indexOf(path)>=0){ location.replace(App.cfg.home); return; }
+  if(path==='auth' && App.loginStep()!=='1'){ location.replace('#/login'); return; }
+  if(!App.routes[path]){ location.replace(App.isLogin()?App.cfg.home:'#/login'); return; }
+  App.cur = {path, q};
+  const r = App.routes[path];
+  const out = r.render(q);
+  const root = $('#app');
+  const y = window.scrollY;
+  if(r.bare){ root.innerHTML = out; }
+  else { root.innerHTML = App.shell(path, out, r); }
+  document.title = (r.title||'')+' | DBGA '+App.cfg.portalName;
+  if(r.after) r.after(q);
+  window.scrollTo(0, keepScroll?y:0);
+};
+/* 같은 화면을 다시 그림 (필터 · 카드 · 페이지 바꿀 때) — 열려 있는 팝업은 유지 */
+App.rerender = function(){
+  const r = App.routes[App.cur.path];
+  const y = window.scrollY;
+  const main = $('#main-body');
+  if(main){ main.innerHTML = r.render(App.cur.q); }
+  else { $('#app').innerHTML = r.render(App.cur.q); }
+  if(r.after) r.after(App.cur.q);
+  window.scrollTo(0,y);
+};
+
+/* ---------- 앱 틀 ---------- */
+App.shell = function(path, body, r){
+  const c = App.cfg, u = c.user;
+  const menu = c.menu.map(m=>{
+    const on = (m.match||[]).indexOf(path)>=0 ? ' on' : '';
+    return '<a href="'+m.href+'" class="'+on.trim()+'">'+icon(m.icon,18)+'<span>'+esc(m.label)+'</span></a>';
+  }).join('');
+  const unread = c.alarms.filter(a=>!a.read).length;
+  return ''+
+  '<header class="gnb">'+
+    '<button class="menu-btn" data-action="lnb" aria-label="메뉴 열기">'+icon('menu',22)+'</button>'+
+    '<a class="portal-tag" href="'+c.home+'">'+esc(c.portalName)+'</a>'+
+    '<div class="gsearch">'+icon('search',16,'#9aa1ab')+'<input id="gsearch" placeholder="고객명 · 연락처 · DB번호 검색" data-enter="gsearch"></div>'+
+    '<div class="gnb-right">'+
+      '<button class="icon-btn" data-action="gsearchMobile" aria-label="검색" id="gsearch-m" style="display:none">'+icon('search',20)+'</button>'+
+      '<button class="icon-btn" data-action="panel" aria-label="알림">'+icon('bell',20)+(unread?'<span class="cnt">'+unread+'</span>':'')+'</button>'+
+      '<div class="user" data-action="userMenu"><span class="avatar">'+esc(u.initial)+'</span><span><div class="nm">'+esc(u.name)+'</div><div class="rl">'+esc(u.role)+'</div></span></div>'+
+    '</div>'+
+  '</header>'+
+  '<nav class="lnb">'+
+    '<div class="flex" style="padding:0 8px 14px;display:none" id="lnb-head"></div>'+
+    menu+
+    '<a class="bottom" data-modal="help" href="javascript:void(0)">'+icon('help',18)+'<span>도움말</span></a>'+
+  '</nav>'+
+  '<div class="lnb-dim" data-action="lnb"></div>'+
+  '<main class="main"><div id="main-body">'+body+'</div></main>';
+};
+App.pageHead = function(crumbs, title, desc, acts){
+  return '<div class="crumb">'+crumbs.map(c=>'<span>'+esc(c)+'</span>').join('')+'</div>'+
+    '<div class="page-head"><div><h1>'+title+'</h1>'+(desc?'<div class="desc">'+desc+'</div>':'')+'</div>'+(acts?'<div class="acts">'+acts+'</div>':'')+'</div>';
+};
+
+/* ---------- 팝업(모달) ---------- */
+App.openModal = function(name, arg){
+  const fn = typeof name==='function' ? name : App.modals[name];
+  if(!fn){ App.toast('준비 중인 화면이에요'); return; }
+  const spec = fn(arg);
+  if(!spec) return;
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = '<div class="modal '+(spec.size||'')+'" role="dialog" aria-modal="true">'+
+    '<div class="modal-h"><div class="grow"><h2>'+spec.title+'</h2>'+(spec.sub?'<div class="sub">'+spec.sub+'</div>':'')+'</div>'+(spec.headRight||'')+'<button class="modal-x" data-close aria-label="닫기">×</button></div>'+
+    '<div class="modal-b">'+spec.body+'</div>'+
+    (spec.foot!==''? '<div class="modal-f">'+(spec.foot||'<button class="btn" data-close>닫기</button>')+'</div>':'')+
+  '</div>';
+  bg.addEventListener('mousedown', e=>{ if(e.target===bg) bg._down=true; });
+  bg.addEventListener('click', e=>{ if(e.target===bg && bg._down && !spec.sticky) App.closeModal(); bg._down=false; });
+  bg._spec = spec; bg._name = name; bg._arg = arg;
+  document.body.appendChild(bg);
+  App.stack.push(bg);
+  document.body.style.overflow='hidden';
+  if(spec.onOpen) spec.onOpen(bg);
+  return bg;
+};
+/* 열린 팝업 내용을 새로 그림 */
+App.refreshModal = function(bg){
+  bg = bg || App.stack[App.stack.length-1];
+  if(!bg) return;
+  const fn = typeof bg._name==='function' ? bg._name : App.modals[bg._name];
+  const spec = fn(bg._arg);
+  const b = $('.modal-b',bg), st = b.scrollTop;
+  $('.modal-h h2',bg).innerHTML = spec.title;
+  const sub = $('.modal-h .sub',bg); if(sub && spec.sub) sub.innerHTML = spec.sub;
+  b.innerHTML = spec.body;
+  const f = $('.modal-f',bg); if(f && spec.foot) f.innerHTML = spec.foot;
+  b.scrollTop = st;
+  bg._spec = spec;
+  if(spec.onOpen) spec.onOpen(bg);
+};
+App.closeModal = function(){
+  const bg = App.stack.pop();
+  if(bg){ if(bg._spec && bg._spec.onClose) bg._spec.onClose(); bg.remove(); }
+  if(!App.stack.length) document.body.style.overflow='';
+};
+App.closeAllModals = function(){ while(App.stack.length) App.closeModal(); };
+App.topModal = function(){ return App.stack[App.stack.length-1]; };
+
+/* 확인 창 */
+App.confirm = function(o, ok){
+  App.openModal(()=>({
+    title:o.title||'확인', size:'',
+    body:'<div style="font-size:14px;white-space:pre-line">'+o.msg+'</div>'+(o.extra||''),
+    foot:'<button class="btn" data-close>'+(o.cancel||'취소')+'</button><button class="btn '+(o.danger?'btn-danger':'btn-primary')+'" data-action="__confirmOk">'+(o.ok||'확인')+'</button>',
+    onOpen:bg=>{ bg._ok = ok; }
+  }));
+};
+App.actions.__confirmOk = function(el){
+  const bg = el.closest('.modal-bg');
+  const ok = bg._ok;
+  if(ok && ok(bg)===false) return;
+  if(App.stack.indexOf(bg)>=0){ App.stack.splice(App.stack.indexOf(bg),1); bg.remove(); if(!App.stack.length) document.body.style.overflow=''; }
+};
+/* 알림 창 */
+App.alert = function(msg, title){
+  App.openModal(()=>({title:title||'안내', body:'<div style="font-size:14px;white-space:pre-line">'+msg+'</div>', foot:'<button class="btn btn-primary" data-close>확인</button>'}));
+};
+
+/* 토스트 */
+let toastT;
+App.toast = function(msg){
+  let t = $('#toast'); if(t) t.remove();
+  t = document.createElement('div'); t.id='toast'; t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t);
+  clearTimeout(toastT); toastT = setTimeout(()=>t.remove(), 2200);
+};
+
+/* 필수 입력 확인 — [data-req] 칸이 비어 있으면 안내 */
+App.check = function(root){
+  const bad = $$('[data-req]', root).filter(el=>{
+    if(el.type==='checkbox') return !el.checked;
+    if(el.type==='radio'){ return !$$('input[name="'+el.name+'"]',root).some(r=>r.checked); }
+    return !String(el.value||'').trim();
+  });
+  $$('.inp,.sel,.txa',root).forEach(el=>el.style.borderColor='');
+  if(bad.length){
+    bad.forEach(el=>{ if(el.classList) el.style.borderColor='var(--red)'; });
+    App.toast((bad[0].dataset.req && bad[0].dataset.req!=='1' ? bad[0].dataset.req : '필수 항목')+'을(를) 입력해 주세요');
+    bad[0].focus && bad[0].focus();
+    return false;
+  }
+  return true;
+};
+App.val = function(root, sel){ const el=$(sel,root); return el?String(el.value||'').trim():''; };
+
+/* ---------- 알림 패널 ---------- */
+App.closePanel = function(){ const p=$('#panel'); if(p) p.remove(); };
+App.actions.panel = function(){
+  if($('#panel')){ App.closePanel(); return; }
+  const c = App.cfg;
+  const p = document.createElement('div'); p.id='panel'; p.className='panel';
+  const draw = ()=>{
+    p.innerHTML = '<div class="panel-h"><b>알림</b><button class="link" data-action="readAll">모두 읽음</button></div>'+
+    '<div class="panel-b"><ul class="alarm-list">'+ (c.alarms.length? c.alarms.map((a,i)=>
+      '<li class="'+(a.read?'read':'')+'" data-action="alarmGo" data-i="'+i+'"><span class="dot dot-'+(a.read?'x':(a.color||'teal'))+'"></span><div><div class="t">'+esc(a.t)+'</div><div class="m">'+esc(a.m)+'</div></div></li>').join('') : '<li class="empty">새 알림이 없어요</li>')+'</ul></div>';
+  };
+  draw(); p._draw = draw;
+  document.body.appendChild(p);
+};
+App.actions.readAll = function(){
+  App.cfg.alarms.forEach(a=>a.read=true);
+  const p=$('#panel'); if(p) p._draw();
+  const cnt=$('.gnb .cnt'); if(cnt) cnt.remove();
+  App.toast('알림을 모두 읽음으로 바꿨어요');
+};
+App.actions.alarmGo = function(el){
+  const a = App.cfg.alarms[+el.dataset.i]; a.read = true;
+  App.closePanel();
+  if(a.go) App.go(a.go); else App.rerenderShellBadge();
+};
+App.rerenderShellBadge = function(){
+  const unread = App.cfg.alarms.filter(a=>!a.read).length;
+  const cnt=$('.gnb .cnt'); if(cnt){ if(unread) cnt.textContent=unread; else cnt.remove(); }
+};
+
+/* ---------- 사용자 메뉴 ---------- */
+App.actions.userMenu = function(){
+  if($('#panel')){ App.closePanel(); return; }
+  const p = document.createElement('div'); p.id='panel'; p.className='panel'; p.style.width='220px';
+  p.innerHTML = '<div class="panel-h"><div><b>'+esc(App.cfg.user.name)+'</b><div class="small muted">'+esc(App.cfg.user.role)+'</div></div></div>'+
+    '<div style="padding:6px">'+
+    App.cfg.userMenu.map(m=>m.modal
+      ? '<button class="flex" style="padding:10px;width:100%;border-radius:8px" data-modal="'+m.modal+'">'+icon(m.icon,16)+m.label+'</button>'
+      : '<a class="flex" style="padding:10px;border-radius:8px" href="'+m.href+'">'+icon(m.icon,16)+m.label+'</a>').join('')+
+    '<button class="flex" style="padding:10px;width:100%;border-radius:8px;color:var(--red)" data-action="logout">'+icon('logout',16)+'로그아웃</button></div>';
+  document.body.appendChild(p);
+};
+App.actions.logout = function(){
+  App.closePanel();
+  App.confirm({title:'로그아웃', msg:'로그아웃할까요?', ok:'로그아웃'}, ()=>{ App.setLogin(null); App.go('#/login'); });
+};
+App.actions.lnb = function(){ document.body.classList.toggle('lnb-open'); };
+App.actions.gsearchMobile = function(){
+  App.openModal(()=>({title:'검색', body:'<input class="inp" id="gsearch2" placeholder="고객명 · 연락처 · DB번호 검색" data-enter="gsearch2">', foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="gsearch2">검색</button>', onOpen:bg=>setTimeout(()=>$('#gsearch2',bg).focus(),50)}));
+};
+App.actions.gsearch2 = function(){ const v=App.val(document,'#gsearch2'); App.closeModal(); App.cfg.onSearch(v); };
+App.actions.gsearch = function(){ App.cfg.onSearch(App.val(document,'#gsearch')); };
+
+/* ---------- 목록 공통: 상태 카드 · 15개씩 보기 · 페이지 ---------- */
+App.ui.get = function(k, d){ return App.ui[k]===undefined ? d : App.ui[k]; };
+App.statCards = function(key, cards, cur){
+  return '<div class="stat-cards">'+cards.map(c=>'<button class="stat-card'+(c.k===cur?' on':'')+'" data-set="'+key+'" data-val="'+esc(c.k)+'" data-reset="'+key.split('.')[0]+'.page"><div class="l">'+esc(c.l)+'</div><div class="v">'+num(c.n)+'</div></button>').join('')+'</div>';
+};
+App.paginate = function(rows, key){
+  const per = +App.ui.get(key+'.per', 15);
+  const pages = Math.max(1, Math.ceil(rows.length/per));
+  let page = Math.min(+App.ui.get(key+'.page', 1), pages);
+  const slice = rows.slice((page-1)*per, page*per);
+  let btns = '';
+  for(let i=1;i<=pages;i++) btns += '<button class="'+(i===page?'on':'')+'" data-set="'+key+'.page" data-val="'+i+'">'+i+'</button>';
+  const pager = '<div class="pager"><div class="flex"><select class="sel" data-bind="'+key+'.per" data-reset="'+key+'.page">'+[15,30,50].map(n=>'<option value="'+n+'"'+(n===per?' selected':'')+'>'+n+'개씩 보기</option>').join('')+'</select><span class="small muted">총 '+num(rows.length)+'건</span></div><div class="pages">'+
+    (page>1?'<button data-set="'+key+'.page" data-val="'+(page-1)+'" aria-label="이전">‹</button>':'')+btns+(page<pages?'<button data-set="'+key+'.page" data-val="'+(page+1)+'" aria-label="다음">›</button>':'')+'</div></div>';
+  return {rows:slice, pager, page};
+};
+App.table = function(cols, rowsHtml, emptyMsg){
+  return '<div class="tbl-wrap"><table class="tbl"><thead><tr>'+cols.map(c=>{
+    if(typeof c==='string') return '<th>'+c+'</th>';
+    return '<th class="'+(c.cls||'')+'">'+c.h+'</th>';
+  }).join('')+'</tr></thead><tbody>'+(rowsHtml.length? rowsHtml.join('') : '<tr><td colspan="'+cols.length+'"><div class="empty">'+(emptyMsg||'조회된 내용이 없어요')+'</div></td></tr>')+'</tbody></table></div>';
+};
+App.select = function(key, opts, cur, label){
+  return '<select class="sel" data-bind="'+key+'" data-reset="'+key.split('.')[0]+'.page" aria-label="'+esc(label||'')+'">'+opts.map(o=>{
+    const v = typeof o==='string'?o:o.v, l = typeof o==='string'?o:o.l;
+    return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc((label?label+': ':'')+l)+'</option>';
+  }).join('')+'</select>';
+};
+App.searchBox = function(key, ph){
+  return '<input class="inp search" placeholder="'+esc(ph)+'" value="'+esc(App.ui.get(key,''))+'" data-bind="'+key+'" data-reset="'+key.split('.')[0]+'.page">';
+};
+App.match = function(q, fields){ if(!q) return true; q=q.toLowerCase(); return fields.some(f=>String(f||'').toLowerCase().indexOf(q)>=0); };
+
+/* ---------- 공통 클릭 처리 ---------- */
+document.addEventListener('click', function(e){
+  const el = e.target.closest('.ro,[data-go],[data-modal],[data-action],[data-close],[data-set],a[href^="#/"]');
+  // 패널 바깥을 누르면 닫기
+  const panel = $('#panel');
+  if(panel && !e.target.closest('#panel') && !(el && (el.dataset.action==='panel'||el.dataset.action==='userMenu'))) App.closePanel();
+  if(!el) return;
+  if(el.classList.contains('ro')){ e.preventDefault(); App.toast(el.dataset.tip||'조회만 할 수 있어요'); return; }
+  if(el.disabled || el.classList.contains('disabled')) { e.preventDefault(); return; }
+  if(el.tagName==='A' && el.getAttribute('href') && el.getAttribute('href').indexOf('#/')===0){
+    e.preventDefault(); App.go(el.getAttribute('href')); return;
+  }
+  if(el.hasAttribute('data-close')){ e.preventDefault(); App.closeModal(); return; }
+  if(el.dataset.set){
+    e.preventDefault();
+    let v = el.dataset.val; if(/^\d+$/.test(v) && /page$/.test(el.dataset.set)) v=+v;
+    App.ui[el.dataset.set] = v;
+    if(el.dataset.reset && el.dataset.reset!==el.dataset.set) App.ui[el.dataset.reset]=1;
+    const bg = el.closest('.modal-bg');
+    if(bg) App.refreshModal(bg); else App.rerender();
+    return;
+  }
+  if(el.dataset.go){ e.preventDefault(); App.go(el.dataset.go); return; }
+  if(el.dataset.modal){ e.preventDefault(); App.openModal(el.dataset.modal, el.dataset.arg); return; }
+  if(el.dataset.action){
+    const fn = App.actions[el.dataset.action];
+    if(fn){ e.preventDefault(); fn(el, e); } else { App.toast('준비 중인 기능이에요'); }
+  }
+});
+document.addEventListener('change', function(e){
+  const el = e.target;
+  if(el.dataset && el.dataset.bind){
+    App.ui[el.dataset.bind] = el.type==='checkbox' ? el.checked : el.value;
+    if(el.dataset.reset) App.ui[el.dataset.reset]=1;
+    const bg = el.closest('.modal-bg');
+    if(bg) App.refreshModal(bg); else App.rerender();
+  }
+  if(el.dataset && el.dataset.onchange){ const fn=App.actions[el.dataset.onchange]; if(fn) fn(el,e); }
+});
+document.addEventListener('input', function(e){
+  const el = e.target;
+  if(el.dataset && el.dataset.oninput){ const fn=App.actions[el.dataset.oninput]; if(fn) fn(el,e); }
+});
+document.addEventListener('keydown', function(e){
+  if(e.key==='Escape'){
+    if($('#panel')) App.closePanel();
+    else if(App.stack.length && !App.topModal()._spec.sticky) App.closeModal();
+    else document.body.classList.remove('lnb-open');
+  }
+  if(e.key==='Enter' && e.target.dataset && e.target.dataset.enter && !e.isComposing){
+    e.preventDefault(); const fn=App.actions[e.target.dataset.enter]; if(fn) fn(e.target,e);
+  }
+});
+window.addEventListener('hashchange', ()=>App.render());
+function mq(){ const m=$('#gsearch-m'); if(m) m.style.display = window.innerWidth<=1024?'inline-flex':'none'; }
+window.addEventListener('resize', mq);
+const _render = App.render;
+App.render = function(k){ _render(k); mq(); };
+
+/* ---------- 로그인 · 휴대폰 인증 (설계서 FP-00 · ORG-00 공통 형식) ---------- */
+App.loginRoutes = function(){
+  const c = App.cfg;
+  App.routes.login = { bare:true, title:'로그인', render:()=>
+    '<div class="login-wrap"><div class="login-box">'+
+      '<div class="login-side"><h2>'+esc(c.portalName)+'</h2><p>'+c.loginDesc+'</p></div>'+
+      '<form class="login-form" id="login-form" onsubmit="return false">'+
+        '<h1>로그인</h1><div class="desc">발급받은 계정으로 로그인하세요.</div>'+
+        '<div class="field"><label for="lg-id">아이디</label><input class="inp" id="lg-id" placeholder="'+esc(c.idPlaceholder)+'" autocomplete="username" data-enter="login"></div>'+
+        '<div class="field"><label for="lg-pw">비밀번호</label><div class="inp-wrap"><input class="inp" id="lg-pw" type="password" placeholder="비밀번호" autocomplete="current-password" data-enter="login"><button type="button" class="suffix" data-action="pwToggle">표시</button></div></div>'+
+        '<div id="lg-err"></div>'+
+        '<button type="button" class="btn btn-primary btn-lg" data-action="login">로그인</button>'+
+        '<div class="login-help">계정이 없거나 잠겼다면 소속 조직 전산관리자에게 문의하세요.<br><b>문의 02-000-0000</b></div>'+
+        '<div class="demo-hint">체험용 화면이에요. 아이디 · 비밀번호는 아무 값이나 넣으면 들어가요.</div>'+
+      '</form>'+
+    '</div></div>'
+  };
+  App.routes.auth = { bare:true, title:'휴대폰 인증', render:()=>
+    '<div class="login-wrap"><div class="login-box">'+
+      '<div class="login-side"><h2>'+esc(c.portalName)+'</h2><p>본인 확인을 위해 등록된 대표 휴대폰으로 인증해 주세요.</p></div>'+
+      '<form class="login-form" onsubmit="return false">'+
+        '<h1>휴대폰 인증</h1><div class="desc">계정에 등록된 휴대폰으로 인증번호를 보냅니다.</div>'+
+        '<div class="field"><label>휴대폰 번호</label><div class="row-inline"><input class="inp" value="010-****-1234" readonly><button type="button" class="btn" data-action="authResend">재전송</button></div></div>'+
+        '<div class="field"><label for="au-code">인증번호</label><div class="inp-wrap"><input class="inp" id="au-code" inputmode="numeric" maxlength="6" placeholder="인증번호 6자리" data-enter="authOk"><span class="suffix t-red" id="au-timer">03:00</span></div>'+
+        '<div class="small t-teal mt8">인증번호를 보냈습니다. 3분 안에 입력하세요.</div></div>'+
+        '<div class="info-box mb12">5회 틀리면 처음 로그인 화면으로 돌아갑니다</div>'+
+        '<div id="au-err"></div>'+
+        '<button type="button" class="btn btn-primary btn-lg" data-action="authOk">인증하고 시작</button>'+
+        '<button type="button" class="link mt12" style="align-self:flex-start" data-action="authCancel">‹ 다른 계정으로 로그인</button>'+
+        '<div class="login-help">계정이 없거나 잠겼다면 소속 조직 전산관리자에게 문의하세요.<br><b>문의 02-000-0000</b></div>'+
+        '<div class="demo-hint">체험용: 숫자 6자리를 아무거나 넣으면 돼요. (예: 123456)</div>'+
+      '</form>'+
+    '</div></div>',
+    after:()=>App.startTimer()
+  };
+};
+let timerT;
+App.startTimer = function(){
+  clearInterval(timerT); let s=180;
+  timerT = setInterval(()=>{ const t=$('#au-timer'); if(!t){clearInterval(timerT);return;} s--; if(s<0){clearInterval(timerT); t.textContent='시간 초과'; return;} t.textContent=pad(Math.floor(s/60))+':'+pad(s%60); },1000);
+};
+App.actions.pwToggle = function(el){ const i=$('#lg-pw'); const show=i.type==='password'; i.type=show?'text':'password'; el.textContent=show?'숨김':'표시'; };
+App.actions.login = function(){
+  const id=App.val(document,'#lg-id'), pw=App.val(document,'#lg-pw');
+  if(!id || !pw){ $('#lg-err').innerHTML='<div class="err-box">아이디와 비밀번호를 입력해 주세요.</div>'; return; }
+  App.setLogin('1'); App.go('#/auth');
+};
+App.actions.authResend = function(){ App.startTimer(); App.toast('인증번호를 다시 보냈어요'); };
+let authFail = 0;
+App.actions.authOk = function(){
+  const v=App.val(document,'#au-code');
+  if(!/^\d{6}$/.test(v)){
+    authFail++;
+    if(authFail>=5){ authFail=0; clearInterval(timerT); App.setLogin(null); App.go('#/login'); App.toast('5회 틀려서 처음 로그인 화면으로 돌아왔어요'); return; }
+    $('#au-err').innerHTML='<div class="err-box">인증번호 6자리를 정확히 입력해 주세요. ('+authFail+'/5회)</div>'; return;
+  }
+  authFail = 0;
+  clearInterval(timerT); App.setLogin('2'); App.go(App.cfg.home);
+};
+App.actions.authCancel = function(){ clearInterval(timerT); App.setLogin(null); App.go('#/login'); };
+
+/* ---------- 내 정보 · 비밀번호 (공통 페이지) ---------- */
+App.modals.pwReset = function(){
+  return { title:'비밀번호 재설정', sub:'기존 비밀번호를 확인한 뒤 새 비밀번호로 바꿉니다.',
+    body:'<div class="field"><label>기존 비밀번호<span class="req">*</span></label><input class="inp" type="password" id="pw0" data-req="기존 비밀번호" data-oninput="pwRule"></div>'+
+      '<div class="field"><label>새 비밀번호<span class="req">*</span></label><input class="inp" type="password" id="pw1" data-req="새 비밀번호" data-oninput="pwRule"></div>'+
+      '<div class="field"><label>새 비밀번호 확인<span class="req">*</span></label><input class="inp" type="password" id="pw2" data-req="새 비밀번호 확인" data-oninput="pwRule"></div>'+
+      '<ul class="pw-rules" id="pw-rules"></ul><div id="pw-err"></div>',
+    foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="pwSave">변경</button>',
+    onOpen:bg=>App.actions.pwRule($('#pw1',bg)) };
+};
+function pwRules(m){
+  const o=App.val(m,'#pw0'), a=App.val(m,'#pw1'), b=App.val(m,'#pw2');
+  const kinds=[/[A-Za-z]/,/\d/,/[^A-Za-z0-9]/].filter(r=>r.test(a)).length;
+  return [
+    ['8 ~ 20자', a.length>=8 && a.length<=20],
+    ['영문 · 숫자 · 특수문자 중 2가지 이상', kinds>=2],
+    ['기존 비밀번호와 다름', !!a && a!==o],
+    ['새 비밀번호 확인 일치', !!a && a===b]
+  ];
+}
+App.actions.pwRule = function(el){
+  const m = el.closest('.modal'); const ul=$('#pw-rules',m); if(!ul) return;
+  ul.innerHTML = pwRules(m).map(r=>'<li class="'+(r[1]?'ok':'')+'">'+(r[1]?'✓':'·')+' '+r[0]+'</li>').join('');
+};
+App.actions.pwSave = function(el){
+  const m = el.closest('.modal'); if(!App.check(m)) return;
+  const bad = pwRules(m).filter(r=>!r[1]);
+  if(bad.length){ $('#pw-err',m).innerHTML='<div class="err-box">'+bad[0][0]+' 조건을 맞춰 주세요.</div>'; return; }
+  App.closeModal(); App.toast('비밀번호가 변경되었습니다');
+};
+
+/* 대표 휴대폰 변경 (공통) */
+App.modals.phoneChange = function(){
+  return { title:'대표 휴대폰 변경', sub:'본인만 변경할 수 있어요. 새 번호로 인증번호를 받아 확인하면 저장됩니다.',
+    body:'<div class="field"><label>새 휴대폰 번호<span class="req">*</span></label><div class="row-inline"><input class="inp" id="ph-new" inputmode="tel" placeholder="010-0000-0000" data-req="새 휴대폰 번호"><button class="btn" data-action="phoneSend">인증번호 받기</button></div></div>'+
+      '<div class="field"><label>인증번호<span class="req">*</span></label><input class="inp" id="ph-code" inputmode="numeric" maxlength="6" placeholder="인증번호 6자리" data-req="인증번호"></div>'+
+      '<div id="ph-msg"></div><div class="info-box">로그인 인증번호와 모든 알림톡이 이 번호로 갑니다.</div>',
+    foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="phoneSave">인증 후 저장</button>' };
+};
+App.actions.phoneSend = function(el){
+  const m=el.closest('.modal'), v=App.val(m,'#ph-new');
+  if(!/^01[0-9]-?\d{3,4}-?\d{4}$/.test(v)){ $('#ph-msg',m).innerHTML='<div class="err-box">휴대폰 번호 형식을 확인해 주세요. (예: 010-1234-5678)</div>'; return; }
+  $('#ph-msg',m).innerHTML='<div class="ok-box">인증번호를 보냈어요. 3분 안에 입력하세요. (체험용: 숫자 6자리 아무거나)</div>';
+  m._sent=true;
+};
+App.actions.phoneSave = function(el){
+  const m=el.closest('.modal'); if(!App.check(m)) return;
+  if(!m._sent){ $('#ph-msg',m).innerHTML='<div class="err-box">먼저 [인증번호 받기]를 눌러 주세요.</div>'; return; }
+  if(!/^\d{6}$/.test(App.val(m,'#ph-code'))){ $('#ph-msg',m).innerHTML='<div class="err-box">인증번호 6자리를 입력해 주세요.</div>'; return; }
+  const v=App.val(m,'#ph-new').replace(/^(\d{3})-?(\d{3,4})-?(\d{4})$/,'$1-$2-$3');
+  App.closeModal();
+  if(App.cfg.onPhoneChange) App.cfg.onPhoneChange(v);
+  App.toast('대표 휴대폰을 '+v+'(으)로 바꿨어요');
+};
+
+/* 주소 뒤 ?값 을 한 번 쓰고 지움 (뒤로 가기 때 다시 적용되지 않게) */
+App.cleanHash = function(){ history.replaceState(null,'','#/'+App.cur.path); App.cur.q={}; };
+/* 팝업에서 저장한 뒤: 위 팝업 닫고, 화면과 아래 팝업을 새로 그림 */
+App.afterSave = function(msg){
+  App.closeModal(); App.rerender();
+  const top = App.topModal(); if(top) App.refreshModal(top);
+  if(msg) App.toast(msg);
+};
+/* 고객 정보 가리기: 홍길동 → 홍*동, 010-1234-1212 → 010-****-1212 */
+App.maskName = function(n){ n=String(n||''); if(n.length<=1) return n; if(n.length===2) return n[0]+'*'; return n[0]+'*'.repeat(n.length-2)+n[n.length-1]; };
+App.maskPhone = function(p){ return String(p||'').replace(/^(\d{2,3})-(\d{3,4})-(\d{4})$/,'$1-****-$3'); };
+/* 보험나이 · 상령일 (설계서 58쪽) */
+App.insAge = function(birth){
+  const b = parseD(birth); if(!b) return null;
+  const t = TODAY;
+  let yr = t.getFullYear()-b.getFullYear();
+  if(t.getMonth()<b.getMonth() || (t.getMonth()===b.getMonth() && t.getDate()<b.getDate())) yr--;
+  // 마지막 생일부터 지난 달 수로 판단
+  let last = new Date(t.getFullYear(), b.getMonth(), b.getDate()); if(last>t) last.setFullYear(last.getFullYear()-1);
+  const half = new Date(last); half.setMonth(half.getMonth()+6);
+  const age = t>=half ? yr+1 : yr;
+  let next = new Date(half); if(next<=t) { next = new Date(last); next.setFullYear(next.getFullYear()+1); next.setMonth(next.getMonth()+6); }
+  return {age, sang: fmt(next)};
+};
+App.modals.help = function(){
+  return { title:'도움말', body:'<div class="kv"><dt>문의 전화</dt><dd>02-000-0000</dd><dt>운영 시간</dt><dd>평일 09:00 ~ 18:00</dd></div><div class="info-box mt16">계정 발급 · 잠금 해제 · 정지 해제는 소속 조직 전산관리자에게 문의하세요.<br>이 화면은 체험용 시안이라 입력한 내용은 새로고침하면 처음 상태로 돌아가요.</div>' };
+};
+
+/* 시작 */
+App.start = function(){
+  App.loginRoutes();
+  if(!location.hash) location.replace('#/login');
+  App.render();
+};
+})();
+
+/* 설계사 · 조직 관리자가 같이 쓰는 화면: 배지, 상품 목록 · 상세, DB 상세 팝업, 증빙자료, 문자 보내기 */
+(function(){
+'use strict';
+const A = window.App, esc = A.esc, D = A.D;
+const S = window.S = {};
+
+/* ---------- 배지 ---------- */
+const BC = {
+  '직접 공급':'teal','조직 배정':'purple','직접 등록':'','개인 구매':'purple','일괄 구매':'blue','조직 구매':'purple',
+  '상담 전':'','TA 전':'','부재중':'orange','TA 완료':'teal','방문상담':'blue','계약완료':'dark','상담종료':'',
+  '신청':'orange','보류':'orange','입금 대기':'blue','결제 완료':'teal','반려':'red','취소':'','환불':'red','종료':'',
+  '공급 전':'','공급중':'orange','공급완료':'teal','지연':'red','중단':'red',
+  '승인':'teal','공급업체 확정':'orange','설계사 등록':'',
+  '예정':'blue','완료':'teal','변경':'orange',
+  '미배정':'orange','배정됨':'teal','활동':'teal','휴직':'orange','정지':'red','추가됨':'','유지':'teal',
+  '가능':'teal','없음':'','재신청':'orange'
+};
+S.bdg = function(t, cls){ if(!t || t==='-') return '-'; const c = cls!==undefined?cls:(BC[t]||''); return '<span class="bdg'+(c?' bdg-'+c:'')+'">'+esc(t)+'</span>'; };
+S.ST = ['TA 전','부재중','TA 완료','방문상담','계약완료','상담종료'];
+S.REGIONS = ['서울','경기','인천','부산','대구','광주','대전','울산','세종','강원','충북','충남','전북','전남','경북','경남','제주'];
+
+/* ---------- 상품 ---------- */
+S.products = [
+  {id:'P1',name:'보장분석 상담 DB',short:'보장분석',desc:'보장 점검 · 리모델링 상담 희망 고객',sup:'스마트DB',inflow:'인바운드',age:'30~50대',region:'수도권',rtype:'권역 선택',opts:['수도권','부울경'],price:35000,ok:true},
+  {id:'P2',name:'실손 리모델링 DB',short:'실손',desc:'실손 전환 · 갱신 문의 고객',sup:'스마트DB',inflow:'인바운드',age:'40~60대',region:'서울 · 경기',rtype:'개별 지역',opts:['서울','경기'],price:30000,ok:true},
+  {id:'P3',name:'태아보험 DB',short:'태아',desc:'임신 12주 이내 예비 부모',sup:'베이비케어',inflow:'인바운드',age:'20~30대',region:'전국',rtype:'권역 선택',opts:['수도권','부울경','충청','호남','대경','강원 · 제주'],price:40000,ok:true},
+  {id:'P4',name:'운전자보험 DB',short:'운전자',desc:'자동차 보험 만기 2개월 전 고객',sup:'한빛DB',inflow:'아웃바운드',age:'30~50대',region:'서울',rtype:'개별 지역',opts:['서울'],price:25000,ok:true},
+  {id:'P5',name:'치아보험 DB',short:'치아',desc:'치과 치료 예정 · 상담 신청 고객',sup:'덴탈링크',inflow:'인바운드',age:'30~60대',region:'경기',rtype:'개별 지역',opts:['경기'],price:28000,ok:false},
+  {id:'P6',name:'암보험 DB',short:'암보험',desc:'가족력 보장 상담 희망 고객',sup:'한빛DB',inflow:'인바운드',age:'40~60대',region:'부울경',rtype:'권역 선택',opts:['부울경'],price:45000,ok:true},
+  {id:'P7',name:'종신보험 상담 DB',short:'종신',desc:'가장 보장 · 상속 설계 관심 고객',sup:'스마트DB',inflow:'인바운드',age:'40~50대',region:'수도권',rtype:'권역 선택',opts:['수도권'],price:42000,ok:true},
+  {id:'P8',name:'어린이보험 DB',short:'어린이',desc:'만 0~15세 자녀 보장 상담 희망',sup:'베이비케어',inflow:'인바운드',age:'30~40대',region:'전국',rtype:'권역 선택',opts:['수도권','부울경','충청','호남'],price:33000,ok:true},
+  {id:'P9',name:'간병보험 DB',short:'간병',desc:'부모님 간병 · 치매 보장 관심 고객',sup:'한빛DB',inflow:'아웃바운드',age:'50~60대',region:'서울 · 경기',rtype:'개별 지역',opts:['서울','경기'],price:38000,ok:true}
+];
+S.prod = id => S.products.find(p=>p.id===id) || S.products[0];
+S.SUPS = ['스마트DB','베이비케어','한빛DB','덴탈링크'];
+
+/* 상품 목록 (FP-02 · ORG-02) */
+S.productList = function(o){
+  const sup = A.ui.get('pl.sup','전체'), inflow = A.ui.get('pl.in','전체'), rg = A.ui.get('pl.rg','전체'), q = A.ui.get('pl.q','');
+  const sort = A.ui.get('pl.sort','');
+  let list = S.products.filter(p=>(sup==='전체'||p.sup===sup)&&(inflow==='전체'||p.inflow===inflow)&&(rg==='전체'||p.region.indexOf(rg)>=0||p.region==='전국'||(rg==='서울'||rg==='경기'||rg==='인천')&&p.region==='수도권')&&A.match(q,[p.name,p.sup,p.desc]));
+  if(sort) list = list.slice().sort((a,b)=>sort==='asc'?a.price-b.price:b.price-a.price);
+  const pg = A.paginate(list,'pl');
+  const rows = pg.rows.map(p=>'<tr class="clk" data-go="#/product?id='+p.id+'">'+
+    '<td><b>'+esc(p.name)+'</b>'+(p.ok?'':' <span class="bdg bdg-red">계약 전 · 구매 불가</span>')+'<span class="sub">'+esc(p.desc)+'</span></td>'+
+    '<td>'+p.sup+'</td><td>'+p.inflow+'</td><td>'+p.age+'</td><td>'+esc(p.region)+'<span class="sub">'+p.rtype+'</span></td><td class="num">'+A.won(p.price)+'</td>'+
+    '<td><button class="btn btn-sm" style="background:var(--teal-l);border-color:var(--teal-l);color:var(--teal-d)" data-go="#/product?id='+p.id+'">상세 ›</button></td></tr>');
+  return A.pageHead([o.root,'DB 구매','상품 목록'],'DB 구매',o.desc,'<a class="btn" href="'+o.statusHref+'">'+o.statusLabel+' →</a>')+
+    '<div class="card">'+
+    '<div class="filters">'+A.select('pl.sup',['전체'].concat(S.SUPS),sup,'공급업체')+A.select('pl.in',['전체','인바운드','아웃바운드'],inflow,'유입')+A.select('pl.rg',['전체','수도권','서울','경기','인천','부울경','전국'],rg,'판매 지역')+A.searchBox('pl.q','상품명 · 공급업체')+'</div>'+
+    A.table(['상품','공급업체','유입','주요 연령대','판매 지역',{h:'<button data-set="pl.sort" data-val="'+(sort==='asc'?'desc':'asc')+'">가격 '+(sort==='desc'?'↓':'↑')+'</button>',cls:'num'},''], rows)+pg.pager+'</div>';
+};
+
+/* 상품 상세 (FP-03 · ORG-03) — 오른쪽 구매 카드는 화면마다 다름 */
+S.productDetail = function(p, o, buyCard){
+  const file = n => '<div class="file-row"><span class="fn">'+n+'</span><button class="mini-btn" data-action="download" data-name="'+n+'" aria-label="내려받기">⬇</button></div>';
+  return A.pageHead([o.root,'DB 구매','상품 목록','상품 상세'], esc(p.name), p.sup+' · '+p.inflow+' · '+A.won(p.price)+' / 건',
+      '<a class="btn" href="#/products">← 상품 목록</a><a class="btn" href="'+o.statusHref+'">'+o.statusLabel+' →</a>')+
+    '<div class="grid gc-b">'+
+      '<div class="grid">'+
+        '<div class="card"><div class="card-h"><h3>상품 설명</h3></div><p class="mb12">'+(p.id==='P1'?'보장 점검 · 리모델링 상담을 희망한 고객 DB입니다. 상담 희망 시간대가 함께 제공됩니다.':esc(p.desc)+' DB입니다. 상담 희망 시간대가 함께 제공됩니다.')+'</p>'+
+          '<dl class="kv mb12"><dt>공급업체</dt><dd>'+p.sup+'</dd><dt>유입</dt><dd>'+p.inflow+'</dd><dt>마케팅 동의</dt><dd>퍼미션 확보 (녹취)</dd><dt>주요 연령대 · 경로</dt><dd>'+p.age+' · 온라인 상담 신청</dd><dt>제공 고객정보</dt><dd>이름 · 연락처 · 생년월일 · 성별 · 지역 · 상담내용</dd><dt>DB 특징</dt><dd>상담 희망 시간대 포함</dd></dl>'+
+          '<div class="grid g2">'+file('상품설명서.pdf')+file('TA_스크립트.docx')+'</div></div>'+
+        '<div class="card"><div class="card-h"><h3>판매 · 공급 조건</h3></div><dl class="kv"><dt>가격</dt><dd>'+A.won(p.price)+' / 건</dd><dt>판매 지역</dt><dd>'+esc(p.opts.join(' · '))+' ('+p.rtype+')</dd><dt>최소 / 최대 구매</dt><dd>5건 / 200건</dd><dt>예상 공급일</dt><dd>'+D(2)+' ~ '+D(16)+'</dd></dl></div>'+
+        '<div class="card"><div class="card-h"><h3>AS 조건</h3></div><dl class="kv mb12"><dt>AS 기간</dt><dd>배분일부터 10일</dd><dt>인정 사유</dt><dd><div class="chips">'+['결번','오번','단박거절','부재','동종업계 종사자'].map(t=>'<span class="bdg bdg-teal">'+t+'</span>').join('')+'</div></dd></dl>'+
+          '<div class="info-box mb12" style="line-height:1.8">· 결번 · 오번: 배분일부터 3일 이내 신청, 통화 화면 캡처 필수<br>· 단박거절: 통화 녹취에서 30초 이내 거절 확인 시 인정<br>· 부재: 3일간 5회 이상 통화 시도 이력 필요<br>· 동종업계 종사자: 재직 확인 자료 첨부 시 인정</div>'+
+          '<div class="grid g2">'+file('AS_인정기준표.pdf')+file('통화화면_캡처_예시.jpg')+'</div></div>'+
+      '</div>'+
+      '<div class="sticky-col">'+(p.ok? buyCard :
+        '<div class="card"><div class="card-h"><h3>구매 신청</h3><span class="bdg bdg-red">구매 불가</span></div><p class="muted mb12">이 공급업체와 회사가 아직 계약하지 않았습니다. 계약이 맺어지면 구매할 수 있습니다.</p><button class="btn btn-lg" disabled>구매 신청 불가</button></div>')+'</div>'+
+    '</div>';
+};
+A.actions.download = function(el){ A.toast((el.dataset.name?el.dataset.name+' ':'')+'파일을 내려받았어요 (체험용)'); };
+
+/* ---------- DB 상세 팝업 (FP-10 · ORG-35) ---------- */
+S.fillDb = function(d, i){
+  const birthList=['1984.03.12','1990.05.20','1978.11.02','1995.01.27','1982.08.15','1969.06.30','1987.12.09','1973.04.18'];
+  d.no = d.no || 'S-2600'+(19+i%9)+'-'+d.id.replace('S-','');
+  d.birth = d.birth || birthList[i%birthList.length];
+  d.gender = d.gender || (i%2?'여':'남');
+  d.region = d.region || '서울 강남구';
+  d.addr = d.addr || '';
+  d.email = d.email || '';
+  d.memo = d.memo || '';
+  d.content = d.content || '보장 점검 희망. 통화 가능한 시간 확인 필요.';
+  d.consent = d.consent || '동의 (전화)';
+  d.consent2 = d.consent2 || '동의 (전화)';
+  d.history = d.history || [{at:d.assigned||d.reg, who:'시스템', st:d.assigned?'DB 배정':'조직 입고', memo:d.type}];
+  d.changes = d.changes || [];
+  d.files = d.files || [];
+  d.evid = d.evid===undefined ? (d.type==='직접 등록'?0:1+i%3) : d.evid;
+  return d;
+};
+A.actions.openDb = function(el){
+  const id = el.dataset.id;
+  A.ui['dbd.tab']='info'; A.ui['dbd.edit']=null; A.ui['dbd.sch']=null;
+  A.openModal('dbDetail', id);
+};
+S.dbById = id => A.data.dbs.find(d=>d.id===id);
+
+A.modals.dbDetail = function(id){
+  const d = S.dbById(id); if(!d) return null;
+  const ro = !!A.cfg.dbReadOnly, RO = ro?' ro" data-tip="설계사 화면에서 처리합니다':'';
+  const tab = A.ui.get('dbd.tab','info'), view = A.ui.get('dbd.view','pc');
+  const ia = A.insAge(d.birth);
+  const owner = (S.ownerName ? S.ownerName(d) : d.owner) || A.cfg.user.name;
+  const at0 = d.assigned || d.reg || '';
+  const tabs = [['info','DB 정보'],['supply','공급정보'],['files','첨부자료'],['changes','변경이력'],['sch','일정관리']];
+  const schs = (A.data.schedules||[]).filter(s=>s.dbId===d.id);
+  const lastRec = d.files.find(f=>/\.(m4a|mp3)$/.test(f.name)) || (d.evid? {name:A.maskName(d.name).replace('*','')+'_'+d.phone.slice(-4)+'.m4a', at:at0.slice(0,10)}:null);
+  let center = '';
+  if(tab==='info'){
+    const rows = [['name','고객명',d.name],['phone','연락처',d.phone],['birth','생년월일',d.birth? esc(d.birth)+' <span class="small muted">상령일 '+(ia?ia.sang:'-')+' · 보험나이 <b class="t-teal">'+(ia?ia.age+'세':'-')+'</b></span>':'-'],
+      ['gender','성별',d.gender],['region','지역',d.region],['addr','주소',d.addr||'-'],['email','이메일',d.email||'-'],
+      ['consent','정보활용 동의',esc(d.consent)+' <span class="small muted">· 보유 5년 · '+at0.slice(0,10)+'</span>'],
+      ['consent2','마케팅 수신동의',esc(d.consent2)+' <span class="small muted">· 보유 5년 · '+at0.slice(0,10)+'</span>'],
+      ['memo','메모',d.memo||'-'],['content','상담 내용',d.content||'-']];
+    const ed = A.ui.get('dbd.edit',null);
+    center = '<div class="card-h"><h3>고객 정보</h3><span class="small muted">'+(ro?'조회만':'항목마다 [수정] → [저장] / [취소]')+'</span></div>'+
+      rows.map(r=>{
+        const raw = d[r[0]]||'';
+        if(ed===r[0]){
+          let inp;
+          if(r[0]==='gender') inp='<select class="sel" id="dbd-inp"><option'+(raw==='남'?' selected':'')+'>남</option><option'+(raw==='여'?' selected':'')+'>여</option></select>';
+          else if(r[0]==='consent'||r[0]==='consent2') inp='<select class="sel" id="dbd-inp">'+['동의 (전화)','동의 (서면)','미동의'].map(v=>'<option'+(v===raw?' selected':'')+'>'+v+'</option>').join('')+'</select>';
+          else if(r[0]==='content') inp='<textarea class="txa" id="dbd-inp">'+esc(raw)+'</textarea>';
+          else inp='<input class="inp" id="dbd-inp" value="'+esc(raw)+'" placeholder="'+(r[0]==='birth'?'YYYY.MM.DD':r[0]==='phone'?'010-0000-0000':'')+'" data-enter="dbEditSave" data-f="'+r[0]+'">';
+          return '<div class="edit-row editing"><span class="k">'+r[1]+'</span><span class="v">'+inp+'</span><span class="flex"><button class="btn btn-sm" data-action="dbEditCancel">취소</button><button class="btn btn-sm btn-primary" data-action="dbEditSave" data-f="'+r[0]+'">저장</button></span></div>';
+        }
+        return '<div class="edit-row"><span class="k">'+r[1]+'</span><span class="v">'+(r[0]==='birth'||r[0].indexOf('consent')===0?r[2]:(r[0]==='content'?'<div class="info-box" style="color:var(--text)">'+esc(r[2])+'</div>':esc(r[2])))+'</span><button class="btn btn-sm'+RO+'" data-action="dbEdit" data-f="'+r[0]+'">수정</button></div>';
+      }).join('')+
+      '<div class="flex mt16" style="justify-content:flex-end"><button class="btn'+(d.asId?'':' disabled')+'" data-action="dbAsDetail" data-id="'+d.id+'">AS 상세</button><button class="btn btn-danger'+RO+'" data-action="dbAsApply" data-id="'+d.id+'">AS 신청</button></div>';
+  } else if(tab==='supply'){
+    center = '<div class="card-h"><h3>공급 정보</h3><span class="small muted">조회만 · 받은 시점 복제</span></div>'+
+      '<dl class="kv"><dt>공급 DB</dt><dd>'+d.no+'</dd><dt>공급업체 / 상품</dt><dd>'+d.sup+' / '+esc(d.prodFull)+'</dd><dt>공급 유형 · 귀속</dt><dd>'+d.type+' · '+(d.type==='조직 배정'?'조직 귀속':'개인 귀속')+'</dd><dt>구매 지역</dt><dd>'+esc(d.region)+'</dd><dt>주문 번호</dt><dd>'+(d.type==='직접 등록'?'-':'PO-2026-'+d.id.replace('S-','')+'-0031')+'</dd><dt>배정일시</dt><dd>'+(d.assigned||'미배정')+'</dd><dt>AS 가능 기간</dt><dd>'+(d.type==='직접 등록'?'- (직접 등록 고객)':!d.assigned?'- (배정 전)':d.assigned.slice(0,10)+' ~ '+S.asDeadline(d)+' (배분일부터 10일)')+'</dd></dl>';
+  } else if(tab==='files'){
+    center = '<div class="card-h"><h3>첨부 자료</h3></div>'+
+      '<div class="flabel">공급업체 증빙</div><div class="flex wrap mb16">'+(d.evid?'<button class="btn btn-sm" style="background:var(--teal-l);border-color:var(--teal-l);color:var(--teal-d)" data-modal="evid" data-arg="'+d.id+'">증빙자료 '+d.evid+'건 ›</button>':S.bdg('없음'))+'<span class="small muted">조회 · 재생만 (공급업체 등록)</span></div>'+
+      '<div class="flex between mb8"><span class="flabel" style="margin:0">설계사 첨부</span>'+(ro?'<button class="btn btn-sm ro" data-tip="설계사 화면에서 처리합니다">⇧ 파일 추가</button>':'<label class="btn btn-sm" for="dbd-file">⇧ 파일 추가</label><input type="file" id="dbd-file" class="hide" multiple data-onchange="dbFileAdd" data-id="'+d.id+'">')+'</div>'+
+      (d.files.length? d.files.map((f,i)=>'<div class="file-row"><span class="fn">'+esc(f.name)+'</span><span class="fm">'+esc(f.who)+' · '+f.at+'</span><button class="mini-btn'+RO+'" data-action="download" data-name="'+esc(f.name)+'" aria-label="내려받기">⬇</button><button class="mini-btn x'+RO+'" data-action="dbFileDel" data-id="'+d.id+'" data-i="'+i+'" aria-label="삭제">✕</button></div>').join('') : '<div class="empty" style="padding:20px">올린 파일이 없어요</div>');
+  } else if(tab==='changes'){
+    const ch = d.changes.slice().reverse();
+    center = '<div class="card-h"><h3>변경 이력</h3><span class="small muted">조회만 · 최신순</span></div>'+
+      A.table(['No','변경 항목','변경 전','변경 후','변경자','변경일시'], ch.map((c,i)=>'<tr><td>'+(ch.length-i)+'</td><td>'+esc(c.item)+'</td><td>'+esc(c.before)+'</td><td><b>'+esc(c.after)+'</b></td><td>'+esc(c.who)+'</td><td>'+c.at+'</td></tr>'),'변경 이력이 없어요');
+  } else if(tab==='sch'){
+    const sel = A.ui.get('dbd.sch', schs.length?schs[0].id:null);
+    const ss = schs.find(s=>s.id===sel);
+    center = '<div class="card-h"><h3>일정</h3><button class="btn btn-sm'+RO+'" data-modal="schAdd" data-arg="'+d.id+'">+ 일정 추가</button></div>'+
+      A.table(['날짜','시간','장소','출처','상태'], schs.map(s=>'<tr class="clk'+(s.id===sel?' sel':'')+'" '+(ro?'data-set="dbd.sch" data-val="'+s.id+'"':'data-modal="schEdit" data-arg="'+s.id+'"')+'><td>'+s.date+'</td><td>'+s.start+(s.end?' ~ '+s.end:'')+'</td><td>'+esc(s.place||'-')+'</td><td>'+S.bdg(s.src)+'</td><td>'+S.bdg(s.status)+'</td></tr>'),'등록된 일정이 없어요')+
+      (ss? '<div class="card-h mt16"><h3>방문결과 기록 ('+ss.date+')</h3></div>'+
+        '<div class="grid g2"><div class="field"><label>방문 여부</label><select class="sel" id="vr-yn"'+(ro?' disabled':'')+'><option>방문함</option><option'+(ss.result&&ss.result.yn==='방문 안 함'?' selected':'')+'>방문 안 함</option></select></div>'+
+        '<div class="field"><label>방문일시</label><input class="inp" id="vr-at" value="'+esc(ss.result?ss.result.at:ss.date+' '+ss.start)+'"'+(ro?' disabled':'')+'></div>'+
+        '<div class="field"><label>상담결과</label><input class="inp" id="vr-res" value="'+esc(ss.result?ss.result.res:'')+'" placeholder="상담 결과 입력"'+(ro?' disabled':'')+'></div>'+
+        '<div class="field"><label>만남 성사</label><select class="sel" id="vr-meet"'+(ro?' disabled':'')+'><option>성사</option><option'+(ss.result&&ss.result.meet==='미성사'?' selected':'')+'>미성사</option></select></div></div>'+
+        '<div class="field"><label>메모</label><input class="inp" id="vr-memo" placeholder="메모 입력" value="'+esc(ss.result?ss.result.memo:'')+'"'+(ro?' disabled':'')+'></div>'+
+        '<div class="tr"><button class="btn btn-primary'+RO+'" data-action="visitSave" data-id="'+ss.id+'">저장</button></div>' : '');
+  }
+  const hist = d.history.slice().reverse().map(h=>'<div class="bubble'+(h.sch?' sch':'')+'"'+(h.sch?' data-set="dbd.tab" data-val="sch" style="cursor:pointer"':'')+'><div class="meta">'+h.at+' · '+esc(h.who)+'</div>'+(h.sch?'<span class="bdg bdg-blue">일정</span> ':'')+'<span class="st">'+esc(h.st)+'</span>'+(h.memo?'<div>"'+esc(h.memo)+'"</div>':'')+'</div>').join('');
+  const body =
+    '<div class="dbd-top">'+
+      '<div class="card flex" style="align-items:flex-start;gap:12px"><span class="state-circle">'+esc(d.st)+'</span><div class="grow"><div class="flex between wrap" style="align-items:flex-start"><div style="font-size:18px;font-weight:800">'+esc(A.maskName(d.name))+'</div>'+
+        (d.req && !d.req.done ? '<button class="btn btn-sm'+(ro?' ro" data-tip="조직 관리자는 DB 관리 › 전체 목록에서 처리합니다':'')+'" style="border-color:var(--orange);color:#c76a12" data-modal="modReq" data-arg="'+d.id+'">수정 요청 1건 확인</button>':'')+'</div>'+
+        '<div class="small muted">'+d.no+' · '+esc(d.prodFull.replace(' DB',''))+' · '+d.sup+'</div><div class="chips mt8">'+S.bdg(d.type)+S.bdg(d.st)+(d.as?S.bdg('AS '+d.as, d.as==='반려'?'red':d.as==='신청'?'orange':'teal'):'')+'</div></div></div>'+
+      '<div class="player"><div class="small muted mb8">최근 녹취'+(lastRec?' · '+esc(lastRec.name)+' · '+(lastRec.at||'').slice(0,10):'')+'</div>'+
+        (lastRec?'<div class="flex"><button class="mini-btn" data-action="play" aria-label="재생">▶</button><span class="track"><i></i></span><span class="small">03:11</span></div><button class="btn btn-sm mt8'+RO+'" data-action="download" data-name="'+esc(lastRec.name)+'">다운로드</button>':'<div class="muted">녹취 없음</div>')+'</div>'+
+      '<div class="contact-box"><div class="flex between wrap" style="align-items:flex-start;gap:10px"><div><div class="small" style="opacity:.85">고객 수신번호</div><div class="num">'+esc(d.phone)+'</div><div class="small mt8" style="opacity:.85">담당자 발신번호</div><div class="bold">02-1234-5678</div></div>'+
+        '<div class="flex wrap" style="gap:6px"><button class="btn-w'+RO+'" data-modal="msgSend" data-arg="문자|'+d.id+'">문자</button><button class="btn-w'+RO+'" data-modal="msgSend" data-arg="알림톡|'+d.id+'">알림톡</button><button class="btn-w'+RO+'" data-modal="msgSend" data-arg="메일|'+d.id+'">메일</button></div></div>'+
+        '<button class="btn-w mt8'+RO+'" style="width:100%;height:32px" data-modal="schAdd" data-arg="'+d.id+'">+ 방문일정 추가</button></div>'+
+    '</div>'+
+    '<div class="dbd-body">'+
+      '<div class="dbd-tabs">'+tabs.map(t=>'<button class="'+(t[0]===tab?'on':'')+'" data-set="dbd.tab" data-val="'+t[0]+'">'+t[1]+(t[0]==='sch'&&schs.some(s=>s.status==='예정')?'<span class="new-dot">N</span>':'')+'</button>').join('')+'</div>'+
+      '<div class="card">'+center+'</div>'+
+      '<div class="card" style="background:#f7f8fa"><div class="card-h"><h3>방문 · 상담 이력</h3><span class="small muted">최신순</span></div><div class="chat">'+hist+'</div>'+
+        '<div class="mt12"><textarea class="txa" id="dbd-memo" placeholder="'+(ro?'조회 전용 — 입력할 수 없습니다':'상담 메모 입력 (선택)')+'"'+(ro?' disabled':'')+'></textarea>'+
+        '<div class="flex mt8"><select class="sel grow" id="dbd-st"'+(ro?' disabled':'')+'>'+S.ST.map(s=>'<option'+(s===d.st?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn'+RO+'" data-action="dbHistReset">초기화</button><button class="btn btn-primary'+RO+'" data-action="dbHistSave" data-id="'+d.id+'">저장</button></div></div></div>'+
+    '</div>';
+  return { title:'<span class="flex wrap" style="gap:10px">'+d.no+'<span class="seg"><button class="'+(view==='pc'?'on':'')+'" data-set="dbd.view" data-val="pc">PC 화면</button><button class="'+(view==='m'?'on':'')+'" data-set="dbd.view" data-val="m">모바일</button></span>'+(ro?'<span class="bdg">조회 전용 · 조직 관리자</span>':'')+'</span>',
+    sub:'<span class="dbd-head-info mt8"><div>담당자 <b>'+esc(owner)+' (설계사)</b></div><div>DB 분배일 <b>'+(d.assigned||'-')+'</b></div><div>담당자 상담일 <b>'+(d.history.length>1?d.history[d.history.length-1].at:'-')+'</b></div></span>',
+    size:'w1100 full', body, foot:'',
+    onOpen:bg=>{ const m=bg.querySelector('.modal'); m.classList.toggle('mview', view==='m'); const c=bg.querySelector('.chat'); if(c) c.scrollTop=0; }
+  };
+};
+S.asDeadline = function(d){ const a=A.parseD(d.assigned); if(!a) return '-'; a.setDate(a.getDate()+10); return A.fmt(a); };
+S.addChange = function(d, item, before, after, who){ d.changes.push({item, before:before||'-', after:after||'-', who:who||A.cfg.user.name, at:A.nowStr()}); };
+A.actions.dbEdit = function(el){ A.ui['dbd.edit']=el.dataset.f; A.refreshModal(); const i=document.getElementById('dbd-inp'); if(i) i.focus(); };
+A.actions.dbEditCancel = function(){ A.ui['dbd.edit']=null; A.refreshModal(); };
+A.actions.dbEditSave = function(el){
+  const bg = A.topModal(), d = S.dbById(bg._arg), f = el.dataset.f;
+  const inp = bg.querySelector('#dbd-inp'); let v = String(inp.value||'').trim();
+  const names = {name:'고객명',phone:'연락처',birth:'생년월일',gender:'성별',region:'지역',addr:'주소',email:'이메일',consent:'정보활용 동의',consent2:'마케팅 수신동의',memo:'메모',content:'상담 내용'};
+  if((f==='name'||f==='phone') && !v){ A.toast(names[f]+'을(를) 입력해 주세요'); return; }
+  if(f==='phone' && !/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(v)){ A.toast('연락처 형식을 확인해 주세요 (예: 010-1234-5678)'); return; }
+  if(f==='phone') v = v.replace(/^(\d{2,3})-?(\d{3,4})-?(\d{4})$/,'$1-$2-$3');
+  if(f==='birth' && v){ v=v.replace(/[^\d]/g,''); if(v.length!==8 || !A.parseD(v.slice(0,4)+'.'+v.slice(4,6)+'.'+v.slice(6))){ A.toast('생년월일은 YYYY.MM.DD 형식으로 입력해 주세요'); return; } v=v.slice(0,4)+'.'+v.slice(4,6)+'.'+v.slice(6); }
+  if(f==='email' && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){ A.toast('이메일 형식을 확인해 주세요'); return; }
+  const before = d[f];
+  if(before!==v){ S.addChange(d, names[f], before, v); d[f]=v; A.toast(names[f]+'을(를) 저장했어요'); }
+  A.ui['dbd.edit']=null; A.refreshModal(); A.rerender();
+};
+A.actions.dbHistReset = function(){ const bg=A.topModal(); bg.querySelector('#dbd-memo').value=''; const d=S.dbById(bg._arg); bg.querySelector('#dbd-st').value=d.st; };
+A.actions.dbHistSave = function(el){
+  const bg=A.topModal(), d=S.dbById(el.dataset.id);
+  const memo=bg.querySelector('#dbd-memo').value.trim(), st=bg.querySelector('#dbd-st').value;
+  if(st===d.st && !memo){ A.toast('상태를 바꾸거나 메모를 입력해 주세요'); return; }
+  d.history.push({at:A.nowStr(), who:A.cfg.user.name, st: st===d.st ? '상담 메모' : d.st+' → '+st, memo});
+  if(st!==d.st){ S.addChange(d,'상담 상태',d.st,st); d.st=st; }
+  A.refreshModal(); A.rerender(); A.toast('상담 이력을 저장했어요');
+};
+A.actions.dbFileAdd = function(el){
+  const d=S.dbById(el.dataset.id); const fs=Array.from(el.files||[]); if(!fs.length) return;
+  fs.forEach(f=>{ d.files.unshift({name:f.name, who:A.cfg.user.name, at:A.D(0)}); S.addChange(d,'첨부 추가','-',f.name); });
+  A.refreshModal(); A.toast(fs.length+'개 파일을 올렸어요');
+};
+A.actions.dbFileDel = function(el){
+  const d=S.dbById(el.dataset.id), i=+el.dataset.i, f=d.files[i];
+  if(f.who!==A.cfg.user.name){ A.toast('본인이 올린 파일만 삭제할 수 있어요'); return; }
+  A.confirm({title:'파일 삭제', msg:f.name+' 파일을 삭제할까요?', ok:'삭제', danger:true}, ()=>{ d.files.splice(i,1); S.addChange(d,'첨부 삭제',f.name,'-'); const top=A.stack[A.stack.length-2]; setTimeout(()=>{ if(top) A.refreshModal(top); A.toast('파일을 삭제했어요'); }); });
+};
+A.actions.visitSave = function(el){
+  const bg=A.topModal(), s=A.data.schedules.find(x=>x.id===el.dataset.id), d=S.dbById(s.dbId);
+  const g = sel=>bg.querySelector(sel).value.trim();
+  s.result = {yn:g('#vr-yn'), at:g('#vr-at'), res:g('#vr-res'), meet:g('#vr-meet'), memo:g('#vr-memo')};
+  if(s.result.yn==='방문함' && s.status==='예정') s.status='완료';
+  d.history.push({at:A.nowStr(), who:A.cfg.user.name, st:'방문결과 기록 · '+s.date.slice(5)+' '+s.result.yn, memo:s.result.res, sch:true});
+  A.refreshModal(); A.rerender(); A.toast('방문결과를 저장했어요');
+};
+let playT;
+A.actions.play = function(el){
+  const tr = el.parentNode.querySelector('.track i');
+  if(el.dataset.on){ clearInterval(playT); el.dataset.on=''; el.textContent='▶'; return; }
+  document.querySelectorAll('[data-action="play"][data-on="1"]').forEach(b=>{b.dataset.on='';b.textContent='▶';});
+  clearInterval(playT); el.dataset.on='1'; el.textContent='❚❚';
+  let w = parseFloat(tr && tr.style.width) || 0;
+  playT = setInterval(()=>{ if(!document.body.contains(el)){clearInterval(playT);return;} w+=2; if(w>100){w=0; clearInterval(playT); el.dataset.on=''; el.textContent='▶';} if(tr) tr.style.width=w+'%'; },200);
+};
+
+/* 증빙자료 목록 (FP-08) */
+A.modals.evid = function(id){
+  const d=S.dbById(id); const nm=A.maskName(d.name).replace('*','');
+  const files=[{k:'녹취',n:nm+'_'+d.phone.slice(-4)+'.mp3',m:'00:42'},{k:'녹취',n:nm+'_'+d.phone.slice(-4)+'_재통화.m4a',m:'01:10 · 2.0MB'},{k:'이미지',n:'동의서_'+nm+'.jpg',m:'420KB'}].slice(0,Math.max(1,d.evid));
+  return { title:'증빙자료 '+files.length+'건', sub:d.no+' · '+esc(A.maskName(d.name)), size:'',
+    body: files.map(f=>'<div class="file-row"><span class="bdg '+(f.k==='녹취'?'bdg-teal':'bdg-blue')+'">'+f.k+'</span><span class="fn">'+esc(f.n)+'</span><span class="fm">'+f.m+'</span>'+
+      (f.k==='녹취'?'<span class="flex" style="flex:1 1 100%;gap:8px"><button class="mini-btn" data-action="play" aria-label="재생">▶</button><span class="track" style="height:4px;background:#e5e7eb;border-radius:2px;position:relative;flex:1"><i style="position:absolute;left:0;top:0;bottom:0;width:0;background:var(--teal);border-radius:2px"></i></span></span>'
+       :'<button class="btn btn-sm" data-modal="imgView" data-arg="'+esc(f.n)+'">보기</button>')+
+      (A.cfg.dbReadOnly?'':'<button class="mini-btn" data-action="download" data-name="'+esc(f.n)+'" aria-label="내려받기">⬇</button>')+'</div>').join('')+
+      '<div class="small muted mt8">공급업체가 올린 원본이라 삭제 · 수정할 수 없어요.</div>',
+    foot: (A.cfg.dbReadOnly?'':'<button class="btn" data-action="download" data-name="증빙자료 전체 (zip)">⬇ 전체 다운로드 (zip)</button>')+'<button class="btn btn-primary" data-close>닫기</button>' };
+};
+A.modals.imgView = function(name){
+  return { title:'이미지 보기', sub:esc(name), size:'w640',
+    body:'<div style="background:#f1f2f4;border-radius:10px;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;color:var(--sub);flex-direction:column;gap:8px">'+A.icon('user',48,'#9aa1ab')+'<span>'+esc(name)+'</span><span class="small">(체험용 예시 이미지)</span></div>' };
+};
+/* 문자 · 알림톡 · 메일 보내기 */
+A.modals.msgSend = function(arg){
+  const [kind,id] = String(arg).split('|'); const d=S.dbById(id);
+  return { title:kind+' 보내기', sub:esc(A.maskName(d.name))+' · '+(kind==='메일'?(d.email||'이메일 미등록'):esc(d.phone)),
+    body:(kind==='메일'&&!d.email?'<div class="warn-box mb12">고객 이메일이 등록되어 있지 않아요. DB 정보에서 이메일을 먼저 입력해 주세요.</div>':'')+
+      '<div class="field"><label>내용<span class="req">*</span></label><textarea class="txa" id="msg-txt" data-req="내용" placeholder="보낼 내용을 입력하세요">안녕하세요, '+esc(A.cfg.user.name)+' 설계사입니다. 요청하신 보장 점검 상담 관련하여 연락드립니다.</textarea></div>',
+    foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="msgSendOk" data-kind="'+kind+'" data-id="'+id+'"'+(kind==='메일'&&!d.email?' disabled':'')+'>보내기</button>' };
+};
+A.actions.msgSendOk = function(el){
+  const m=el.closest('.modal'); if(!A.check(m)) return;
+  const d=S.dbById(el.dataset.id);
+  d.history.push({at:A.nowStr(), who:A.cfg.user.name, st:el.dataset.kind+' 발송', memo:A.val(m,'#msg-txt').slice(0,40)});
+  A.afterSave(el.dataset.kind+'을(를) 보냈어요 (체험용)');
+};
+})();
+
+/* 설계사 Portal (FP) — 화면설계서 최소운영 v3.1 46~76쪽 */
+(function(){
+'use strict';
+const A = window.App, S = window.S, esc = A.esc, D = A.D, bdg = S.bdg;
+
+A.cfg = {
+  portal:'fp', portalName:'설계사', home:'#/home',
+  loginDesc:'DB 구매 · 공급 확인과 내 고객 관리(CRM)를 하는 설계사 화면입니다.', idPlaceholder:'아이디 (사번)',
+  user:{name:'김설계', role:'설계사', initial:'김'},
+  menu:[
+    {label:'홈', icon:'home', href:'#/home', match:['home']},
+    {label:'DB 구매', icon:'cart', href:'#/products', match:['products','product','orders']},
+    {label:'DB 관리', icon:'users', href:'#/db', match:['db']},
+    {label:'일정', icon:'cal', href:'#/schedule', match:['schedule']},
+    {label:'AS', icon:'shield', href:'#/as', match:['as']},
+    {label:'기본설정', icon:'gear', href:'#/me', match:['me','me-edit','company']}
+  ],
+  userMenu:[{label:'내 정보', icon:'user', href:'#/me'},{label:'비밀번호 변경', icon:'gear', modal:'pwReset'}],
+  alarms:[
+    {t:'새 DB 2건이 배정되었습니다', m:'박*호 · 정*수 (직접 공급) · 09:12', color:'teal', go:'#/db'},
+    {t:'AS 승인 — 서*연 (S-0311)', m:'기존 고객은 목록에서 숨김, 대체 DB 공급 예정 · 어제 17:40', color:'orange', go:'#/as?open=AS-0311'},
+    {t:'구매 신청이 구매확정되었습니다', m:'보장분석 상담 DB 20건 · 스마트DB · 어제 10:02', color:'teal', go:'#/orders'},
+    {t:'AS 반려 — 한*솔 (S-0297)', m:'추가 증빙 후 재신청 가능 · '+D(-2,'13:02'), read:true, go:'#/as?open=AS-0297'},
+    {t:'담당 변경 — 최*아 고객 배정', m:'강남지점 조직 배정 · '+D(-3,'10:20'), read:true, go:'#/db?open=S-0421'},
+    {t:'수정 요청 — 홍*동 (S-0412)', m:'스마트DB 연락처 · 생년월일 수정 요청 · '+D(-1,'14:10'), read:true, go:'#/db?open=S-0412'},
+    {t:'공급 지연 안내 — 태아보험 DB', m:'예상 공급 '+D(3)+' · '+D(-4,'09:00'), read:true, go:'#/orders'}
+  ],
+  onSearch:function(v){ A.ui['db.q']=v; A.ui['db.card']='전체'; A.ui['db.page']=1; A.go('#/db'); if(v) A.toast('"'+v+'" 검색 결과예요'); },
+  onPhoneChange:function(v){ A.data.me.phone=v; A.rerender(); }
+};
+
+/* ---------- 예시 데이터 ---------- */
+const me = A.data.me = {id:'FP-20231', name:'김설계', phone:'010-2231-4455', email:'kim.fp@hanbitga.co.kr', grade:'팀장', duty:'설계사', org:'한빛GA · 강남지점', pwAt:'2026.08.14', joined:'2025.03.02',
+  phones:[{k:'휴대폰',n:'010-2231-4455',m:'대표 · 로그인 인증 · 알림톡',rep:true},{k:'휴대폰',n:'010-7782-1030',m:'업무용'},{k:'일반전화',n:'02-555-1234',m:'지점'}],
+  talk:{a:true,b:true,c:true}};
+
+const base = [
+  {id:'S-0412',name:'홍길동',phone:'010-1234-1212',prod:'보장분석',pid:'P1',type:'직접 공급',st:'방문상담',assigned:D(-3,'09:41'),evid:3,birth:'1984.03.12',gender:'남',region:'서울 강남구',addr:'서울 강남구 테헤란로 12',memo:'오후 통화 선호',content:'실손 보장 점검 희망. 기존 보험 증권 사진 받기로 함.',
+    history:[{at:D(-3,'13:40'),who:'김설계',st:'상담 전 → 부재중',memo:'1차 통화 부재 — 문자 발송'},{at:D(-3,'16:02'),who:'김설계',st:'부재중 → TA 완료',memo:'보장 점검 희망, 내일 재통화'},{at:D(-2,'15:20'),who:'김설계',st:'TA 완료 → 방문상담',memo:'방문 일정 잡음 — 고객 자택'},{at:D(-2,'15:25'),who:'김설계',st:'일정 등록 · '+A.fmt(A.dOff(0)).slice(5)+' 14:00',memo:'방문상담 · 고객 자택',sch:true}],
+    changes:[{item:'상담 상태',before:'상담 전',after:'부재중',who:'김설계',at:D(-3,'13:40')},{item:'상담 상태',before:'TA 완료',after:'방문상담',who:'김설계',at:D(-2,'15:20')},{item:'주소',before:'서울 강남구',after:'서울 강남구 테헤란로 12',who:'김설계',at:D(-2,'15:22')}],
+    files:[{name:'보장분석_결과.pdf',who:'김설계',at:D(-2)},{name:'통화캡처_1111.png',who:'김설계',at:D(-3)},{name:'기존증권_홍길동.jpg',who:'김설계',at:D(-3)}],
+    req:{at:D(-1,'14:10'),due:D(2),items:[['phone','연락처','010-1234-1221'],['birth','생년월일','1984.03.21']],reason:'입력 오류',note:'연락처 · 생년월일 끝자리 오기입'}},
+  {id:'S-0398',name:'김미희',phone:'010-5521-3434',prod:'실손',pid:'P2',type:'조직 배정',st:'TA 완료',assigned:D(-4,'15:20'),evid:1,region:'서울 서초구'},
+  {id:'S-0420',name:'박준호',phone:'010-7781-5656',prod:'실손',pid:'P2',type:'직접 공급',st:'TA 전',assigned:D(0,'09:12'),evid:2,region:'경기 성남시'},
+  {id:'S-0377',name:'이수진',phone:'010-2291-7878',prod:'보장분석',pid:'P1',type:'직접 등록',st:'부재중',assigned:D(-7,'13:05'),evid:0},
+  {id:'S-0331',name:'정민수',phone:'010-4410-9090',prod:'보장분석',pid:'P1',type:'직접 공급',st:'부재중',as:'신청',asId:'AS-0331',assigned:D(-5,'10:47'),evid:1},
+  {id:'S-0297',name:'한솔',phone:'010-8823-2323',prod:'실손',pid:'P2',type:'직접 공급',st:'TA 전',as:'반려',asId:'AS-0297',assigned:D(-6,'16:30'),evid:2},
+  {id:'S-0421',name:'최서아',phone:'010-3390-2323',prod:'태아',pid:'P3',type:'조직 배정',st:'계약완료',assigned:D(0,'11:18'),evid:1,region:'경기 수원시'},
+  {id:'S-0422',name:'정우수',phone:'010-6612-4040',prod:'보장분석',pid:'P1',type:'직접 공급',st:'TA 전',assigned:D(0,'09:12'),evid:1}
+];
+const NAMES = ['문정희','장영호','윤하진','임대수','송지아','백도현','조유나','신재훈','권나래','황보람','안지호','유태민','노은비','전하늘','고민재','남궁선','배수현','양지원','차은우','하예린','곽도윤','엄태준','석다은','편서준'];
+const PIDS = [['보장분석','P1'],['실손','P2'],['태아','P3'],['운전자','P4'],['암보험','P6']];
+const TYPES = ['직접 공급','조직 배정','직접 공급','직접 등록'];
+const STS = ['TA 전','부재중','TA 완료','방문상담','계약완료','상담종료','상담종료','TA 완료'];
+const RGN = ['서울 강남구','서울 송파구','서울 마포구','경기 성남시','경기 고양시','인천 연수구','서울 관악구'];
+NAMES.forEach((n,i)=>{
+  const p = PIDS[i%PIDS.length];
+  base.push({id:'S-0'+(360-i*5), name:n, phone:'010-'+(1000+(2000+i*137)%9000)+'-'+(1000+(1000+i*311)%9000), prod:p[0], pid:p[1], type:TYPES[i%4], st:STS[i%STS.length], assigned:D(-(2+i*2), (9+i%8)+':'+(i%2?'05':'40')), region:RGN[i%RGN.length]});
+});
+base.forEach((d,i)=>{ d.prodFull = S.prod(d.pid).name; d.sup = S.prod(d.pid).sup; d.owner='김설계'; S.fillDb(d,i); });
+A.data.dbs = base;
+
+const sch = (id,dbId,off,start,end,kind,place,src,status,memo)=>({id,dbId,date:D(off),start,end,kind,place,src,status,memo:memo||'',addr:'',alarm:'30분 전',regAt:D(off-3,'11:02')});
+A.data.schedules = [
+  sch('C1','S-0398',0,'11:00','11:30','방문 상담','강남역 카페','설계사 등록','예정'),
+  sch('C2','S-0412',0,'14:00','15:00','방문 상담','고객 자택','공급업체 확정','예정','증권 사본 지참'),
+  sch('C3','S-0420',2,'16:00','17:00','방문 상담','고객 회사 근처','설계사 등록','예정'),
+  sch('C4','S-0421',3,'10:30','11:30','방문 상담','고객 자택','공급업체 확정','예정'),
+  sch('C5','S-0377',-1,'13:30','','전화 상담','-','설계사 등록','취소'),
+  sch('C6','S-0412',5,'15:00','16:00','계약','강남역 카페','설계사 등록','예정','청약서 · 신분증 사본 지참'),
+  sch('C7','S-0412',-2,'11:00','11:30','전화 상담','전화','설계사 등록','완료'),
+  sch('C8','S-0422',8,'11:00','12:00','방문 상담','고객 자택','설계사 등록','예정'),
+  sch('C9','S-0398',-6,'11:00','11:30','전화 상담','전화','설계사 등록','완료'),
+  sch('C10','S-0331',-12,'15:00','16:00','방문 상담','고객 자택','공급업체 확정','완료')
+];
+A.data.schedules.forEach(s=>{ const d=S.dbById(s.dbId); if(s.dbId==='S-0412') s.addr='서울 강남구 테헤란로 12'; });
+
+const ord = (id,off,time,pid,region,rtype,req,conf,cancel,asAdd,done,asDone,status,log)=>({id,at:D(off,time),pid,region,rtype,req,conf,cancel,asAdd,done,asDone,status,log:log||[]});
+A.data.orders = [
+  ord('O-'+A.iso(A.dOff(-1)).slice(2).replace(/-/g,'')+'-031',-1,'10:12','P1','수도권','권역 선택',20,0,0,0,0,0,'신청',[[D(-1,'10:12'),'신청 20건','김설계']]),
+  ord('O-'+A.iso(A.dOff(-4)).slice(2).replace(/-/g,'')+'-022',-4,'15:40','P2','경기','개별 지역',10,10,0,0,0,0,'입금 대기',[[D(-4,'15:40'),'신청 10건','김설계'],[D(-3,'11:05'),'승인 10건','정공급']]),
+  ord('O-'+A.iso(A.dOff(-20)).slice(2).replace(/-/g,'')+'-014',-20,'09:20','P1','서울','개별 지역',20,20,0,2,12,0,'결제 완료',[[D(-20,'09:20'),'신청 20건','김설계'],[D(-20,'11:05'),'승인 20건','정공급'],[D(-20,'15:20'),'입금 확인 700,000원','정공급'],[D(-8,'17:40'),'AS 승인 +1 (S-0311)','정공급'],[D(-4,'10:02'),'AS 승인 +1 (S-0347)','정공급']]),
+  ord('O-'+A.iso(A.dOff(-24)).slice(2).replace(/-/g,'')+'-009',-24,'14:05','P3','전국','권역 선택',10,10,6,0,4,0,'종료',[[D(-24,'14:05'),'신청 10건','김설계'],[D(-23,'10:00'),'승인 10건','베이비'],[D(-23,'16:00'),'입금 확인 400,000원','베이비'],[D(-10,'09:00'),'공급 중단 · 잔여 6건 종료','베이비']]),
+  ord('O-'+A.iso(A.dOff(-38)).slice(2).replace(/-/g,'')+'-005',-38,'11:10','P4','서울','개별 지역',10,10,0,1,10,1,'종료',[[D(-38,'11:10'),'신청 10건','김설계'],[D(-37,'10:00'),'승인 10건','한빛'],[D(-30,'18:00'),'공급 완료 11건','한빛']]),
+  ord('O-'+A.iso(A.dOff(-44)).slice(2).replace(/-/g,'')+'-003',-44,'16:30','P1','수도권','권역 선택',15,15,15,0,0,0,'환불',[[D(-44,'16:30'),'신청 15건','김설계'],[D(-43,'10:00'),'승인 15건','정공급'],[D(-42,'09:00'),'환불 525,000원 (공급업체 처리)','정공급']]),
+  ord('O-'+A.iso(A.dOff(-12)).slice(2).replace(/-/g,'')+'-018',-12,'13:00','P6','부울경','권역 선택',10,10,0,0,6,0,'결제 완료',[[D(-12,'13:00'),'신청 10건','김설계'],[D(-12,'15:00'),'승인 10건','한빛'],[D(-11,'10:00'),'입금 확인 450,000원','한빛']]),
+  ord('O-'+A.iso(A.dOff(-2)).slice(2).replace(/-/g,'')+'-027',-2,'09:30','P7','수도권','권역 선택',8,0,0,0,0,0,'보류',[[D(-2,'09:30'),'신청 8건','김설계'],[D(-1,'11:00'),'보류 — 공급 가능 수량 확인 중','정공급']])
+];
+
+const asr = (id,dbId,dbNo,name,sup,prod,reason,off,time,round,doneOff,status,o)=>Object.assign({id,dbId,dbNo,name,sup,prod,reason,at:D(off,time),round,done:doneOff==null?'-':D(doneOff),status,assigned:D(off-2,'16:30'),desc:'',files:['통화기록.png']},o||{});
+A.data.as = [
+  asr('AS-0331','S-0331','S-0331','정*수','스마트DB','보장분석','결번',-3,'10:20',1,null,'신청',{desc:'3회 통화 모두 결번 안내 멘트. 통화 화면 캡처 첨부.',assigned:D(-5,'10:47'),files:['통화화면_결번.png']}),
+  asr('AS-0297','S-0297','S-0297','한*솔','한빛DB','실손','부재',-5,'09:05',1,-3,'반려',{desc:'두 차례 통화 시도, 모두 연결되지 않음. 문자 1회 발송했으나 회신 없음.',assigned:D(-6,'16:30'),files:['통화기록_1차.png','문자발송_내역.png'],rej:'통화 기록 2회 — 3회 이상 시도 기준 미충족',opinion:'추가 통화 기록을 올려 주세요'}),
+  asr('AS-0311',null,'S-0311','서*연','스마트DB','보장분석','오번',-8,'15:40',1,-7,'승인',{desc:'통화 시 본인이 아니라고 함. 등록된 번호가 다른 사람 번호로 확인됨.'}),
+  asr('AS-0288',null,'S-0288','오*민','베이비케어','태아','단박거절',-9,'11:12',2,null,'신청',{desc:'통화 연결 10초 만에 거절. 녹취 첨부.'}),
+  asr('AS-0264',null,'S-0264','윤*호','스마트DB','보장분석','입원',-15,'16:30',1,-13,'승인'),
+  asr('AS-0251',null,'S-0251','강*지','한빛DB','실손','동종업계 종사자',-17,'10:02',1,-14,'반려',{rej:'재직 확인 자료 미첨부',opinion:'재직 증명 자료가 필요합니다'}),
+  asr('AS-0324',null,'S-0324','문*희','스마트DB','보장분석','결번',-20,'10:20',1,null,'신청'),
+  asr('AS-0283',null,'S-0283','장*호','한빛DB','실손','부재',-24,'09:05',1,-22,'반려',{rej:'통화 시도 이력 부족',opinion:'-'}),
+  asr('AS-0290',null,'S-0290','윤*진','스마트DB','보장분석','오번',-26,'15:40',1,-25,'승인'),
+  asr('AS-0229',null,'S-0229','송*아','스마트DB','보장분석','입원',-35,'16:30',1,-33,'승인'),
+  asr('AS-0233',null,'S-0233','임*우','스마트DB','보장분석','결번',-46,'14:48',1,-45,'승인')
+];
+
+/* ---------- 공통 도우미 ---------- */
+const visible = () => A.data.dbs.filter(d=>!d.hidden);
+const remainOf = o => o.status==='결제 완료' ? Math.max(0,o.conf+o.asAdd-o.done-o.asDone) : (o.status==='입금 대기'||o.status==='보류'? o.conf : 0);
+const PERIODS = [{v:'7',l:'최근 7일'},{v:'30',l:'최근 1개월'},{v:'90',l:'최근 3개월'},{v:'m',l:'이번 달'},{v:'all',l:'전체 기간'}];
+function inPeriod(dstr, key){
+  const p = A.ui.get(key,'90'); if(p==='all') return true;
+  const d = A.parseD(dstr); if(!d) return true;
+  if(p==='m') return d.getMonth()===A.TODAY.getMonth() && d.getFullYear()===A.TODAY.getFullYear();
+  return d >= A.dOff(-(+p));
+}
+const periodSel = key => A.select(key, PERIODS, A.ui.get(key,'90'), '기간');
+const tealBtn = 'background:var(--teal-l);border-color:var(--teal-l);color:var(--teal-d)';
+function dueInfo(d){
+  const dl = A.parseD(S.asDeadline(d)); const left = Math.round((dl-A.TODAY)/86400000);
+  return {date:S.asDeadline(d), left};
+}
+function canAs(d){ // AS 신청 가능 여부
+  if(d.type==='직접 등록') return '직접 등록한 고객은 AS 대상이 아니에요.';
+  if(d.as==='신청') return '이미 AS 심사 중인 DB예요.';
+  if(d.as==='승인') return '이미 AS 승인된 DB예요.';
+  if(dueInfo(d).left<0) return 'AS 신청 기간(배분일부터 10일)이 지났어요.';
+  return '';
+}
+
+/* ---------- FP-01 홈 ---------- */
+A.routes.home = {title:'홈', render:()=>{
+  const os = A.data.orders.filter(o=>o.status==='결제 완료');
+  const r1 = os.reduce((s,o)=>s+Math.max(0,o.conf-o.done),0), r2 = os.reduce((s,o)=>s+Math.max(0,o.asAdd-o.asDone),0);
+  const ac = k => A.data.as.filter(a=>a.status===k).length;
+  const today = A.data.schedules.filter(s=>s.date===D(0) && s.status!=='취소').sort((a,b)=>a.start<b.start?-1:1);
+  const todayDb = visible().filter(d=>d.assigned.slice(0,10)===D(0));
+  return A.pageHead(['설계사','홈'], esc(me.name)+'님, 오늘 일정 '+today.length+'건이 있어요')+
+  '<div class="grid gc-a mb16">'+
+    '<div class="kpi on" data-action="homeRemain"><div class="flex between"><span class="l">남은 공급</span><span class="bold small">구매 현황 ›</span></div><div class="v">'+(r1+r2)+'건</div><div class="s">최초 공급 잔여 '+r1+' + AS 대체 잔여 '+r2+'</div></div>'+
+    '<div class="card"><div class="card-h"><h3>AS 진행</h3><a class="link" href="#/as">AS 목록 ›</a></div><div class="grid g3 keep3">'+
+      [['신청','var(--gray-l)','var(--text)'],['승인','var(--teal-l)','var(--teal-d)'],['반려','var(--red-l)','var(--red)']].map(x=>'<button class="flex between as-box" style="background:'+x[1]+';border-radius:10px;padding:12px 14px" data-action="homeAs" data-k="'+x[0]+'"><span class="small">'+x[0]+'</span><b style="font-size:20px;color:'+x[2]+'">'+ac(x[0])+'건</b></button>').join('')+'</div></div>'+
+  '</div>'+
+  '<div class="grid g2 mb16">'+
+    '<div class="card"><div class="card-h"><h3>오늘 일정</h3><a class="link" href="#/schedule">일정 보기 ›</a></div>'+
+      A.table(['시간','고객명','장소','출처'], today.map(s=>{const d=S.dbById(s.dbId); return '<tr class="clk" data-modal="schEdit" data-arg="'+s.id+'"><td>'+s.start+'</td><td>'+esc(A.maskName(d.name))+'</td><td>'+esc(s.place)+'</td><td>'+bdg(s.src)+'</td></tr>';}),'오늘 일정이 없어요')+'</div>'+
+    '<div class="card"><div class="card-h"><h3>오늘 배정된 고객 <span class="bdg bdg-teal">'+todayDb.length+'명</span></h3><a class="link" href="#/db">DB 관리 ›</a></div>'+
+      A.table(['고객명','공급업체','상품명','공급유형'], todayDb.map(d=>'<tr class="clk" data-action="openDb" data-id="'+d.id+'"><td>'+esc(A.maskName(d.name))+'</td><td>'+d.sup+'</td><td>'+esc(d.prodFull)+'</td><td>'+bdg(d.type)+'</td></tr>'),'오늘 배정된 고객이 없어요')+'</div>'+
+  '</div>'+
+  '<div class="card"><div class="card-h"><h3>최근 알림</h3><button class="link" data-action="panel">전체 알림 ›</button></div><ul class="alarm-list">'+
+    A.cfg.alarms.slice(0,3).map((a,i)=>'<li data-action="alarmGo" data-i="'+i+'"><span class="dot dot-'+(a.read?'x':a.color)+'"></span><div><div class="t">'+esc(a.t)+'</div><div class="m">'+esc(a.m)+'</div></div></li>').join('')+'</ul></div>';
+}};
+A.actions.homeRemain = ()=>{ A.ui['ord.card']='결제 완료'; A.ui['ord.page']=1; A.go('#/orders'); };
+A.actions.homeAs = el=>{ A.ui['as.card']=el.dataset.k; A.ui['as.page']=1; A.go('#/as'); };
+
+/* ---------- FP-02 · 03 DB 구매 ---------- */
+const PO = {root:'설계사', statusHref:'#/orders', statusLabel:'내 구매 · 공급 현황'};
+A.routes.products = {title:'DB 구매', render:()=>S.productList(Object.assign({desc:'구매할 DB 상품을 고르고 상세 정보를 확인한 뒤 신청합니다.'},PO))};
+A.routes.product = {title:'상품 상세', render:q=>{
+  const p = S.prod(q.id);
+  const qty = A.ui.get('buy.qty', 20), rg = A.ui.get('buy.rg_'+p.id, p.opts[0]);
+  const card = '<div class="card"><div class="card-h"><h3>구매 신청</h3></div>'+
+    '<div class="field"><label>구매 지역<span class="req">*</span></label><div class="radio-group">'+p.opts.map(o=>'<label><input type="radio" name="buy-rg" value="'+esc(o)+'"'+(o===rg?' checked':'')+' data-onchange="buyRg" data-pid="'+p.id+'">'+esc(o)+'</label>').join('')+'</div><div class="small muted mt8">'+p.rtype+' 상품 · '+(p.rtype==='권역 선택'?'권역 안 어느 지역 DB든 공급':'고른 지역 DB만 공급')+'</div></div>'+
+    '<div class="field"><label for="buy-qty">수량<span class="req">*</span></label><div class="inp-wrap"><input class="inp" id="buy-qty" type="number" inputmode="numeric" min="5" max="200" value="'+qty+'" data-oninput="buyQty" data-price="'+p.price+'"><span class="suffix">건</span></div><div class="small muted mt8" id="buy-qty-help">최소 5건 · 최대 200건</div></div>'+
+    '<ul class="sum-list hr" style="border-top:1px solid var(--line);padding-top:8px"><li><span class="muted">단가</span><b>'+A.won(p.price)+'</b></li><li><span class="muted">결제 예정 금액</span><b class="t-teal" style="font-size:20px" id="buy-amt">'+A.won(p.price*qty)+'</b></li></ul>'+
+    '<div class="ok-box mt12">공급업체 승인(3영업일 안) → 입금 안내 → 입금 확인되면 공급이 시작됩니다. 공급 전에는 취소할 수 있습니다.</div>'+
+    '<button class="btn btn-primary btn-lg" data-action="buy" data-pid="'+p.id+'">구매 신청</button></div>';
+  return S.productDetail(p, PO, card);
+}};
+A.actions.buyRg = el=>{ A.ui['buy.rg_'+el.dataset.pid]=el.value; };
+A.actions.buyQty = el=>{
+  const n = parseInt(el.value,10)||0; A.ui['buy.qty']=n;
+  A.$('#buy-amt').textContent = A.won(n*(+el.dataset.price));
+  const h=A.$('#buy-qty-help'); const bad = n<5||n>200; h.className='small mt8 '+(bad?'t-red':'muted'); h.textContent = bad?'최소 5건 · 최대 200건 사이로 입력해 주세요':'최소 5건 · 최대 200건';
+};
+A.actions.buy = el=>{
+  const p = S.prod(el.dataset.pid), n = parseInt(A.$('#buy-qty').value,10)||0;
+  if(n<5||n>200){ A.toast('수량은 최소 5건 · 최대 200건이에요'); A.$('#buy-qty').focus(); return; }
+  const rg = (A.$('input[name="buy-rg"]:checked')||{}).value || p.opts[0];
+  A.confirm({title:'구매 신청', msg:p.name+'\n'+rg+' · '+n+'건 · 결제 예정 '+A.won(n*p.price)+'\n\n신청할까요?', ok:'신청'}, ()=>{
+    const id='O-'+A.iso(new Date()).slice(2).replace(/-/g,'')+'-'+String(40+A.data.orders.length).padStart(3,'0');
+    A.data.orders.unshift({id,at:A.nowStr(),pid:p.id,region:rg,rtype:p.rtype,req:n,conf:0,cancel:0,asAdd:0,done:0,asDone:0,status:'신청',log:[[A.nowStr(),'신청 '+n+'건',me.name]]});
+    A.ui['ord.card']='전체'; A.ui['ord.page']=1;
+    setTimeout(()=>{ A.go('#/orders'); A.toast('구매 신청했어요. 공급업체 승인을 기다려요'); });
+  });
+};
+
+/* ---------- FP-04 내 구매 · 공급 현황 ---------- */
+const ORD_ST = ['신청','보류','입금 대기','결제 완료','반려','취소','환불','종료'];
+A.routes.orders = {title:'내 구매 · 공급 현황', render:()=>{
+  const card = A.ui.get('ord.card','전체'), sup = A.ui.get('ord.sup','전체'), q = A.ui.get('ord.q','');
+  const all = A.data.orders.filter(o=>inPeriod(o.at,'ord.per'));
+  const supOf = o => o.status==='신청'||o.status==='보류'||o.status==='입금 대기'?'공급 전': o.done>=o.conf+o.asAdd?'공급완료': o.status==='종료'?'중단':'공급중';
+  const list = all.filter(o=>(card==='전체'||o.status===card)&&(sup==='전체'||supOf(o)===sup)&&A.match(q,[S.prod(o.pid).name,S.prod(o.pid).sup,o.id]));
+  const pg = A.paginate(list,'ord');
+  const rows = pg.rows.map(o=>{ const p=S.prod(o.pid), tot=o.conf+o.asAdd, pct=tot?Math.round(o.done/tot*100):0, rem=remainOf(o);
+    return '<tr class="clk" data-modal="order" data-arg="'+o.id+'"><td>'+o.at+'</td><td><a class="link-plain bold" href="#/product?id='+p.id+'">'+esc(p.name)+'</a><span class="sub">'+p.sup+'</span></td>'+
+    '<td>'+esc(o.region)+'<span class="sub">'+o.rtype+'</span></td><td class="num">'+(o.conf||'-')+'</td><td class="num'+(o.cancel?' t-red':'')+'">'+o.cancel+'</td><td class="num'+(o.asAdd?' t-orange':'')+'">'+(o.asAdd?'+'+o.asAdd:0)+'</td>'+
+    '<td class="num">'+o.done+'</td><td class="num">'+(o.status==='신청'?'-':rem)+'</td><td><div class="flex"><span class="bar" style="width:70px"><i style="width:'+pct+'%;'+(o.status==='종료'||o.status==='환불'?'background:var(--sub2)':'')+'"></i></span><span class="small">'+(tot?o.done+' / '+tot:'-')+'</span></div></td><td>'+bdg(o.status)+'</td></tr>'; });
+  return A.pageHead(['설계사','DB 구매','내 구매 · 공급 현황'],'내 구매 · 공급 현황','주문 · 결제 · 공급 상태와 수량을 확인하고, 필요하면 취소를 요청합니다.','<a class="btn" href="#/products">← 상품 목록</a>')+
+    A.statCards('ord.card',[{k:'전체',l:'전체',n:all.length}].concat(ORD_ST.map(s=>({k:s,l:s,n:all.filter(o=>o.status===s).length}))),card)+
+    '<div class="card"><div class="filters">'+A.select('ord.sup',['전체','공급 전','공급중','공급완료','중단'],sup,'공급')+periodSel('ord.per')+A.searchBox('ord.q','상품명 · 공급업체 · 주문번호')+'</div>'+
+    A.table(['신청일시','공급업체 / 상품','구매 지역',{h:'확정',cls:'num'},{h:'취소',cls:'num'},{h:'AS 대체',cls:'num'},{h:'공급 완료',cls:'num'},{h:'남은',cls:'num'},'공급 진행','상태'], rows)+pg.pager+'</div>';
+}};
+/* FP-05 주문 상세 */
+A.modals.order = function(id){
+  const o = A.data.orders.find(x=>x.id===id), p = S.prod(o.pid);
+  const tot=o.conf+o.asAdd, pre=['신청','보류','입금 대기'].indexOf(o.status)>=0;
+  const supSt = pre?'공급 전': o.done>=o.conf?'공급완료': o.status==='종료'?'중단':'공급중';
+  const asSt = o.asAdd===0||pre?'공급 전': o.asDone>=o.asAdd?'공급완료':'공급중';
+  const paid = ['결제 완료','종료','환불'].indexOf(o.status)>=0;
+  const pay = o.status==='입금 대기' ? '<dl class="kv"><dt>입금 계좌</dt><dd>국민 123-456-789012 ('+p.sup+')</dd><dt>결제 예정 금액</dt><dd><b>'+A.won(o.conf*p.price)+'</b></dd><dt>입금 기한</dt><dd>'+D(3)+' 18:00</dd></dl>'
+    : paid ? '<dl class="kv"><dt>결제 방식</dt><dd>무통장 입금 ('+p.sup+' 계좌)</dd><dt>결제자</dt><dd>'+me.name+' (본인)</dd><dt>입금 확인</dt><dd>'+(o.log[2]?o.log[2][0]:'-')+' · 정공급</dd><dt>확인 금액</dt><dd>'+A.won(o.conf*p.price)+'</dd>'+(o.status==='환불'?'<dt>환불 금액</dt><dd class="t-red">'+A.won(o.cancel*p.price)+'</dd>':'')+'</dl>'
+    : '<div class="muted">공급업체 승인 후 입금 안내가 와요.</div>';
+  return { title:'주문 상세', sub:o.id+' · '+p.sup+' · '+esc(p.name)+' · '+esc(o.region)+' ('+o.rtype+') · '+o.at+' 신청', size:'w900',
+    body:'<div class="grid g3 mb16">'+
+      '<div class="info-box" style="color:var(--text)"><div class="small muted">주문 · 결제 상태</div><div class="flex mt8">'+bdg(o.status)+'<b>'+A.won((o.conf||o.req)*p.price)+'</b></div></div>'+
+      '<div class="info-box" style="color:var(--text)"><div class="flex between small muted"><span>최초 공급</span><span>'+(o.conf?Math.round(o.done/o.conf*100):0)+'%</span></div><div class="flex mt8">'+bdg(supSt)+'<b>'+Math.min(o.done,o.conf)+' / '+o.conf+'건</b></div></div>'+
+      '<div class="info-box" style="color:var(--text)"><div class="small muted">AS 대체 공급</div><div class="flex mt8">'+bdg(asSt)+'<b>'+o.asDone+' / '+o.asAdd+'건</b></div></div></div>'+
+      '<div class="grid g2">'+
+        '<div class="card"><div class="card-h"><h3>수량 · 금액</h3></div><ul class="sum-list">'+
+          '<li><span>최초 신청 수량</span><b>'+o.req+'건</b></li><li><span>확정 수량 (공급업체 승인)</span><b>'+o.conf+'건</b></li><li><span>취소 수량</span><b>'+o.cancel+'건</b></li>'+
+          '<li class="hr"><span>구매 확정 (최초 공급 의무)</span><b>'+o.conf+'건</b></li><li><span>AS 대체 확정</span><b>+'+o.asAdd+'건</b></li><li><b>총 공급 의무</b><b>'+tot+'건</b></li>'+
+          '<li class="hr"><span>최초 공급 완료</span><b>'+o.done+'건</b></li><li><span>AS 대체 공급 완료</span><b>'+o.asDone+'건</b></li><li><b>총 공급 완료</b><b>'+(o.done+o.asDone)+'건</b></li>'+
+          '<li><b>남은 공급 (최초 '+Math.max(0,o.conf-o.done)+' + AS 대체 '+Math.max(0,o.asAdd-o.asDone)+')</b><b class="t-teal">'+remainOf(o)+'건</b></li>'+
+          '<li><b>결제 금액 (확정 '+o.conf+' × '+A.num(p.price)+'원)</b><b>'+A.won(o.conf*p.price)+'</b></li></ul></div>'+
+        '<div class="grid" style="align-content:start"><div class="card"><div class="card-h"><h3>결제 정보</h3></div>'+pay+'</div>'+
+          '<div class="card"><div class="card-h"><h3>변경 이력</h3></div><ul class="timeline">'+o.log.map((l,i)=>'<li class="'+(i===o.log.length-1?'on':'')+'"><div class="flex between wrap"><span><span class="small muted">'+l[0].slice(5)+'</span> <b>'+esc(l[1])+'</b></span><span class="small muted">'+esc(l[2])+'</span></div></li>').join('')+'</ul></div></div>'+
+      '</div>'+
+      '<div class="info-box mt16">'+(pre?'주문 취소는 입금 전(신청 · 보류 · 입금 대기)에만 가능해요. 취소하면 바로 "취소" 상태가 됩니다.':'결제 완료된 주문은 취소할 수 없습니다. 주문 취소는 입금 전(신청 · 보류 · 입금 대기)에만 가능하고, 결제 후에는 공급이 끝날 때까지 진행됩니다.'+(o.asAdd-o.asDone>0?' AS 대체 잔여 '+(o.asAdd-o.asDone)+'건도 계속 공급됩니다.':''))+'</div>',
+    foot:(pre?'<button class="btn btn-danger" data-action="orderCancel" data-id="'+o.id+'">주문 취소</button>':'')+'<button class="btn btn-primary" data-close>닫기</button>' };
+};
+A.actions.orderCancel = el=>{
+  const o = A.data.orders.find(x=>x.id===el.dataset.id);
+  o.status='취소'; o.cancel=o.req; o.log.push([A.nowStr(),'취소 (구매자 · 입금 전)',me.name]);
+  A.afterSave('주문을 취소했어요');
+};
+
+/* ---------- FP-07 DB 관리 ---------- */
+A.routes.db = {title:'DB 관리', render:()=>{
+  const card=A.ui.get('db.card','전체'), type=A.ui.get('db.type','전체'), prod=A.ui.get('db.prod','전체'), visit=A.ui.get('db.visit','전체'), as=A.ui.get('db.as','전체'), q=A.ui.get('db.q','');
+  const all = visible();
+  const visitOf = d => { const s=A.data.schedules.filter(x=>x.dbId===d.id && x.status==='예정').sort((a,b)=>a.date+a.start<b.date+b.start?-1:1)[0]; return s? s.date+' '+s.start : ''; };
+  const list = all.filter(d=>(card==='전체'||d.st===card)&&(type==='전체'||d.type===type)&&(prod==='전체'||d.prod===prod)&&(visit==='전체'||(visit==='있음')===!!visitOf(d))&&(as==='전체'||d.as===as)&&A.match(q,[d.name,A.maskName(d.name),d.phone,d.id,d.no]))
+    .sort((a,b)=>a.assigned<b.assigned?1:-1);
+  const pg = A.paginate(list,'db');
+  const rows = pg.rows.map(d=>'<tr class="clk" data-action="openDb" data-id="'+d.id+'"><td><b>'+esc(A.maskName(d.name))+'</b></td><td>'+A.maskPhone(d.phone)+'</td><td>'+esc(d.prod)+'</td><td>'+bdg(d.type)+'</td><td>'+bdg(d.st)+'</td><td>'+(visitOf(d)||'-')+'</td><td>'+(d.as==='신청'||d.as==='반려'?bdg(d.as):'-')+'</td><td>'+d.assigned+'</td>'+
+    '<td>'+(d.evid?'<button class="btn btn-sm" style="'+tealBtn+'" data-modal="evid" data-arg="'+d.id+'">증빙자료 '+d.evid+'건 ›</button>':bdg('없음'))+'</td></tr>');
+  return A.pageHead(['설계사','DB 관리','DB 목록'],'DB 관리','나에게 배정되었거나 직접 등록한 DB입니다.','<button class="btn btn-primary" data-modal="dbRegister">+ 고객 직접 등록</button>')+
+    A.statCards('db.card',[{k:'전체',l:'전체',n:all.length}].concat(S.ST.map(s=>({k:s,l:s,n:all.filter(d=>d.st===s).length}))),card)+
+    '<div class="card"><div class="filters">'+A.select('db.type',['전체','직접 공급','조직 배정','직접 등록'],type,'공급 유형')+A.select('db.prod',['전체','보장분석','실손','태아','운전자','암보험'],prod,'상품')+A.select('db.visit',['전체','있음','없음'],visit,'방문일정')+A.select('db.as',['전체','신청','반려'],as,'AS')+A.searchBox('db.q','고객명 · 연락처')+'</div>'+
+    A.table(['고객명','연락처','상품','공급 유형','상담상태','확정 방문일정','AS','배정일시 ↓','증빙자료'], rows)+pg.pager+'</div>';
+}, after:q=>{ if(q.open){ const id=q.open; A.cleanHash(); A.actions.openDb({dataset:{id}}); } }};
+
+/* FP-09 고객 직접 등록 */
+A.modals.dbRegister = function(){
+  const sel = (id,opts,v)=>'<select class="sel" id="'+id+'">'+opts.map(o=>'<option'+(o===v?' selected':'')+'>'+o+'</option>').join('')+'</select>';
+  return { title:'고객 직접 등록', sub:'직접 영업 · 소개로 만난 고객을 등록합니다. 공급 DB와 같은 항목으로 입력합니다.', size:'w760',
+    body:'<div class="card-h"><h3>고객 정보</h3></div><div class="grid g3">'+
+      '<div class="field"><label>고객명<span class="req">*</span></label><input class="inp" id="rg-name" data-req="고객명" placeholder="홍길동"></div>'+
+      '<div class="field"><label>연락처<span class="req">*</span></label><input class="inp" id="rg-phone" data-req="연락처" inputmode="tel" placeholder="010-1234-5678"></div>'+
+      '<div class="field"><label>생년월일</label><input class="inp" id="rg-birth" type="date" max="'+A.iso(A.TODAY)+'"></div>'+
+      '<div class="field"><label>성별</label><div class="radio-group"><label><input type="radio" name="rg-g" value="남" checked>남</label><label><input type="radio" name="rg-g" value="여">여</label></div></div>'+
+      '<div class="field"><label>지역 (시 · 도)</label>'+sel('rg-region',S.REGIONS,'서울')+'</div>'+
+      '<div class="field"><label>주소</label><input class="inp" id="rg-addr" placeholder="서울 강남구 테헤란로 12"></div>'+
+      '<div class="field"><label>관심 상품</label>'+sel('rg-prod',['보장분석','실손','태아','운전자','암보험'],'보장분석')+'</div>'+
+      '<div class="field"><label>유입 경로</label>'+sel('rg-in',['지인 소개','직접 영업','기존 고객','행사 · 세미나','기타'],'지인 소개')+'</div>'+
+      '<div class="field"><label>마케팅 · 개인정보 동의</label><div class="radio-group"><label><input type="radio" name="rg-c" value="동의" checked>동의</label><label><input type="radio" name="rg-c" value="미동의">미동의</label></div></div>'+
+      '<div class="field"><label>상담상태</label>'+sel('rg-st',S.ST,'TA 전')+'</div>'+
+      '<div class="field"><label>방문일정</label><input class="inp" id="rg-visit" type="datetime-local"></div>'+
+      '<div class="field"><label>상담 희망 시간</label>'+sel('rg-hope',['평일 오전','평일 오후','평일 저녁','주말'],'평일 오후')+'</div>'+
+      '</div><div class="field"><label>상담 내용</label><textarea class="txa" id="rg-content" placeholder="상담 내용 입력"></textarea></div>'+
+      '<div class="field"><label>메모</label><input class="inp" id="rg-memo" placeholder="메모 입력"></div>'+
+      '<div class="card-h mt8"><h3>첨부파일</h3></div><label class="dropzone" for="rg-file" style="display:block"><b class="t-teal">파일을 끌어다 놓거나 선택</b><br><span class="small">녹취 · 이미지 · 문서 (동의서 · 증권 등)</span></label><input type="file" id="rg-file" class="hide" multiple data-onchange="rgFile"><div id="rg-files" class="mt8"></div>'+
+      '<div class="info-box mt12">직접 등록한 고객은 공급 · 분배 대상이 아니며 조직에 자동으로 묶이지 않습니다 (개인 귀속 · 직접 등록 표시).</div>',
+    foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="dbRegisterOk">등록</button>',
+    onOpen:bg=>{ bg._files=[]; } };
+};
+A.actions.rgFile = el=>{ const bg=el.closest('.modal-bg'); Array.from(el.files).forEach(f=>bg._files.push(f.name)); el.value=''; drawRgFiles(bg); };
+function drawRgFiles(bg){ bg.querySelector('#rg-files').innerHTML = bg._files.map((n,i)=>'<div class="file-row"><span class="fn">'+esc(n)+'</span><button class="mini-btn x" data-action="rgFileDel" data-i="'+i+'" aria-label="삭제">✕</button></div>').join(''); }
+A.actions.rgFileDel = el=>{ const bg=el.closest('.modal-bg'); bg._files.splice(+el.dataset.i,1); drawRgFiles(bg); };
+A.actions.dbRegisterOk = el=>{
+  const bg=el.closest('.modal-bg'), m=bg.querySelector('.modal'); if(!A.check(m)) return;
+  const phone=A.val(m,'#rg-phone');
+  if(!/^01\d-?\d{3,4}-?\d{4}$/.test(phone)){ A.toast('연락처 형식을 확인해 주세요 (예: 010-1234-5678)'); return; }
+  const b=A.val(m,'#rg-birth'), pmap={보장분석:'P1',실손:'P2',태아:'P3',운전자:'P4',암보험:'P6'}, pr=A.val(m,'#rg-prod');
+  const id='S-'+(1000+A.data.dbs.length);
+  const d={id,name:A.val(m,'#rg-name'),phone:phone.replace(/^(\d{3})-?(\d{3,4})-?(\d{4})$/,'$1-$2-$3'),prod:pr,pid:pmap[pr],type:'직접 등록',st:A.val(m,'#rg-st'),assigned:A.nowStr(),evid:0,
+    birth:b?b.replace(/-/g,'.'):'',gender:m.querySelector('input[name="rg-g"]:checked').value,region:A.val(m,'#rg-region'),addr:A.val(m,'#rg-addr'),memo:A.val(m,'#rg-memo'),content:A.val(m,'#rg-content')||'-',
+    consent:m.querySelector('input[name="rg-c"]:checked').value==='동의'?'동의 (서면)':'미동의',owner:me.name,files:bg._files.map(n=>({name:n,who:me.name,at:D(0)}))};
+  d.prodFull=S.prod(d.pid).name; d.sup='직접 등록'; d.consent2=d.consent;
+  d.history=[{at:A.nowStr(),who:me.name,st:'고객 직접 등록',memo:A.val(m,'#rg-in')}];
+  S.fillDb(d, A.data.dbs.length); d.no='S-'+A.iso(A.TODAY).slice(2,4)+'0000-'+id.slice(2);
+  A.data.dbs.unshift(d);
+  const v=A.val(m,'#rg-visit');
+  if(v){ const [dd,tt]=v.split('T'); A.data.schedules.push({id:'C'+Date.now(),dbId:id,date:dd.replace(/-/g,'.'),start:tt,end:'',kind:'방문 상담',place:'',src:'설계사 등록',status:'예정',memo:'',addr:d.addr,alarm:'30분 전',regAt:A.nowStr()}); }
+  A.ui['db.card']='전체'; A.ui['db.page']=1; A.ui['db.q']='';
+  A.afterSave('고객을 등록했어요. 목록 맨 위에 추가됐어요');
+};
+
+/* FP-11 수정 요청 확인 */
+A.modals.modReq = function(id){
+  const d=S.dbById(id), r=d.req;
+  return { title:'DB 수정 요청 확인 — '+esc(A.maskName(d.name))+' ('+d.no+')', sub:d.sup+' · 정공급 요청 '+r.at+' · 확인 기한 '+r.due, size:'w640',
+    body:'<div class="info-box mb12">직접 공급 DB라 설계사가 처리합니다. 조직이 공급받은 DB는 조직 관리자가 처리하고, 설계사에게는 변경 알림만 갑니다.</div>'+
+      '<div class="flabel">요청 내용</div>'+A.table(['수정 항목','현재 값','바꿀 값'], r.items.map(it=>'<tr><td>'+it[1]+'</td><td>'+esc(d[it[0]])+'</td><td><b class="t-teal">'+esc(it[2])+'</b></td></tr>'))+
+      '<dl class="kv mt12"><dt>사유</dt><dd>'+esc(r.reason)+'</dd><dt>공급업체 메모</dt><dd>'+esc(r.note)+'</dd></dl>'+
+      '<div class="ok-box mt12">처리 승인: 바꿀 값 반영 + 이전 값 보존(변경 이력: 이전 → 이후 · 요청자 · 처리자 · 일시). 처리하지 않고 닫으면 요청은 "확인 대기"로 남습니다.</div>',
+    foot:'<button class="btn" data-close>닫기</button><button class="btn btn-primary" data-action="modReqOk" data-id="'+id+'">처리 승인</button>' };
+};
+A.actions.modReqOk = el=>{
+  const d=S.dbById(el.dataset.id);
+  d.req.items.forEach(it=>{ S.addChange(d,it[1],d[it[0]],it[2],me.name+' · 요청 승인'); d[it[0]]=it[2]; });
+  d.req.done=true;
+  A.afterSave('수정 요청을 처리했어요');
+};
+
+/* FP-12 AS 신청 */
+const AS_REASONS = [['결번','배분일부터 3일 이내 신청, 통화 화면 캡처 필수','통화 화면 캡처'],['오번','배분일부터 3일 이내 신청, 본인 아님 확인','통화 녹취 · 캡처'],['단박거절','통화 녹취에서 30초 이내 거절 확인 시 인정','통화 녹취'],['부재','3일간 5회 이상 통화 시도 이력 필요','통화 기록 캡처'],['동종업계 종사자','재직 확인 자료 첨부 시 인정','재직 확인 자료'],['기타','일반 기준 외 사유 — 공급업체 별도 검토','설명 + 자료']];
+A.actions.dbAsApply = el=>{ const d=S.dbById(el.dataset.id); const why=canAs(d); if(why){ A.alert(why,'AS 신청'); return; } A.openModal('asApply', d.id); };
+A.actions.dbAsDetail = el=>{ const d=S.dbById(el.dataset.id); if(!d.asId){ A.toast('AS 신청 내역이 없어요'); return; } A.openModal('asDetail', d.asId); };
+A.modals.asApply = function(arg){
+  const [id, mode] = String(arg).split('|'); const d=S.dbById(id); const due=dueInfo(d);
+  const prev = mode==='retry' ? A.data.as.find(a=>a.id===d.asId) : null;
+  return { title:(prev?'AS 재신청':'AS 신청')+' — '+esc(A.maskName(d.name))+' ('+d.no+')', sub:esc(d.prodFull)+' · '+d.sup+' · 배정 '+d.assigned, size:'w760',
+    body:'<div class="ok-box mb12">AS 신청 가능 기간: 배분일부터 10일 — '+d.assigned.slice(0,10)+' ~ '+due.date+(due.left===0?' (오늘 마감)':' (D-'+due.left+')')+'</div>'+
+      (prev?'<div class="warn-box mb12">'+prev.round+'차 반려 사유: '+esc(prev.rej||'-')+' — 추가 증빙을 올려 '+(prev.round+1)+'차로 재신청해요.</div>':'')+
+      '<div class="flabel">AS 사유 선택 — 이 상품의 AS 조건<span class="req">*</span></div>'+
+      A.table(['','사유','인정 기준 (상세)','필요 증빙'], AS_REASONS.map((r,i)=>'<tr class="clk" data-action="asPick" data-i="'+i+'"><td><input type="radio" name="as-r" value="'+r[0]+'"'+(prev&&prev.reason===r[0]?' checked':'')+(i===0?' data-req="AS 사유"':'')+'></td><td><b>'+r[0]+'</b></td><td style="white-space:normal;min-width:220px">'+r[1]+'</td><td>'+r[2]+'</td></tr>'))+
+      '<div class="field mt12"><label>상세 설명<span class="req">*</span></label><textarea class="txa" id="as-desc" data-req="상세 설명" placeholder="통화 시도 일시 · 횟수 등 확인한 내용을 적어 주세요">'+(prev?esc(prev.desc):'')+'</textarea></div>'+
+      '<div class="flabel">첨부파일 (필요 증빙)</div><label class="dropzone" for="as-file" style="display:block"><b class="t-teal">파일 추가</b><br><span class="small">녹취 · 이미지 · 문서</span></label><input type="file" id="as-file" class="hide" multiple data-onchange="asFile"><div id="as-files" class="mt8"></div>',
+    foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="asApplyOk" data-id="'+id+'" data-mode="'+(mode||'')+'">신청</button>',
+    onOpen:bg=>{ bg._files=[]; } };
+};
+A.actions.asPick = el=>{ const r=el.querySelector('input'); r.checked=true; };
+A.actions.asFile = el=>{ const bg=el.closest('.modal-bg'); Array.from(el.files).forEach(f=>bg._files.push(f.name)); el.value=''; bg.querySelector('#as-files').innerHTML=bg._files.map(n=>'<div class="file-row"><span class="fn">'+esc(n)+'</span></div>').join(''); };
+A.actions.asApplyOk = el=>{
+  const bg=el.closest('.modal-bg'), m=bg.querySelector('.modal'); if(!A.check(m)) return;
+  const d=S.dbById(el.dataset.id), reason=m.querySelector('input[name="as-r"]:checked').value, desc=A.val(m,'#as-desc');
+  if(el.dataset.mode==='retry'){
+    const a=A.data.as.find(x=>x.id===d.asId); a.round++; a.status='신청'; a.at=A.nowStr(); a.done='-'; a.reason=reason; a.desc=desc; a.files=a.files.concat(bg._files);
+  } else {
+    const a={id:'AS-'+d.id.slice(2),dbId:d.id,dbNo:d.id,name:A.maskName(d.name),sup:d.sup,prod:d.prod,reason,at:A.nowStr(),round:1,done:'-',status:'신청',assigned:d.assigned,desc,files:bg._files.length?bg._files:[]};
+    A.data.as = A.data.as.filter(x=>x.id!==a.id); A.data.as.unshift(a); d.asId=a.id;
+  }
+  d.as='신청'; d.history.push({at:A.nowStr(),who:me.name,st:'AS 신청 · '+reason,memo:desc.slice(0,40)});
+  // FP-24 · FP-18 에서 열었으면 모두 닫고 AS 목록으로
+  const fromList = A.stack.some(b=>b._name==='asTarget'||b._name==='asDetail');
+  if(fromList){ A.closeAllModals(); A.ui['as.card']='전체'; A.ui['as.page']=1; A.go('#/as'); A.toast('AS를 신청했어요. 목록 맨 위에 추가됐어요'); }
+  else A.afterSave('AS를 신청했어요');
+};
+
+/* ---------- FP-14 일정 ---------- */
+const HOL = {'2026.01.01':'신정','2026.02.16':'설날','2026.02.17':'설날','2026.02.18':'설날','2026.03.01':'삼일절','2026.03.02':'대체공휴일','2026.05.05':'어린이날','2026.05.24':'부처님오신날','2026.05.25':'대체공휴일','2026.06.03':'지방선거','2026.06.06':'현충일','2026.08.15':'광복절','2026.08.17':'대체공휴일','2026.09.24':'추석','2026.09.25':'추석','2026.09.26':'추석','2026.10.03':'개천절','2026.10.05':'대체공휴일','2026.10.09':'한글날','2026.12.25':'성탄절','2027.01.01':'신정','2027.02.06':'설날','2027.02.07':'설날','2027.02.08':'설날','2027.02.09':'대체공휴일','2027.03.01':'삼일절'};
+const evLabel = s => { const d=S.dbById(s.dbId); return A.maskName(d.name)+' '+s.kind+(s.status==='취소'?' (취소)':''); };
+const evCls = s => s.status==='취소'?'cxl':(s.src==='공급업체 확정'?'org':'');
+const legend = '<div class="legend"><span><i class="dot dot-orange"></i>공급업체 확정일정</span><span><i class="dot dot-teal"></i>설계사 등록일정</span><span><i class="dot"></i>취소</span><span><i class="dot dot-red"></i>일요일 · 공휴일 (빨간 날짜)</span></div>';
+A.routes.schedule = {title:'일정', render:()=>{
+  const view = A.ui.get('sch.view','week');
+  const seg = '<span class="seg">'+[['month','월'],['week','주'],['list','목록']].map(v=>'<button class="'+(view===v[0]?'on':'')+'" data-set="sch.view" data-val="'+v[0]+'">'+v[1]+'</button>').join('')+'</span>';
+  let body='';
+  if(view==='week'){
+    const wo = +A.ui.get('sch.w',0);
+    const mon = A.dOff(0); mon.setDate(mon.getDate()-((mon.getDay()+6)%7)+wo*7);
+    const days = [...Array(7)].map((_,i)=>{ const d=new Date(mon); d.setDate(d.getDate()+i); return d; });
+    const evs = d => A.data.schedules.filter(s=>s.date===A.fmt(d)).sort((a,b)=>a.start<b.start?-1:1);
+    const cnt = days.reduce((n,d)=>n+evs(d).filter(s=>s.status!=='취소').length,0), cx = days.reduce((n,d)=>n+evs(d).filter(s=>s.status==='취소').length,0);
+    const end = days[6];
+    body = '<div class="card"><div class="flex between wrap mb12"><div><div class="small muted">'+mon.getFullYear()+'년</div><div style="font-size:20px;font-weight:800">'+(mon.getMonth()+1)+'월 '+mon.getDate()+'일 ~ '+(end.getMonth()+1)+'월 '+end.getDate()+'일</div><div class="small muted">이번 주 일정 '+cnt+'개 · 취소 '+cx+'</div></div>'+
+      '<div class="flex"><button class="btn btn-sm" data-set="sch.w" data-val="'+(wo-1)+'" aria-label="이전 주">‹</button><button class="btn btn-sm" data-set="sch.w" data-val="0">이번 주</button><button class="btn btn-sm" data-set="sch.w" data-val="'+(wo+1)+'" aria-label="다음 주">›</button></div></div>'+
+      '<div class="week-grid only-pc">'+days.map(d=>{ const k=A.fmt(d), e=evs(d);
+        return '<div class="col'+(k===D(0)?' today':'')+(d.getDay()===6?' sat':'')+(d.getDay()===0?' sun':'')+(HOL[k]?' hol':'')+'" data-modal="schAdd" data-arg="|'+k+'"><div class="col-h"><div class="wd">'+A.WD[d.getDay()]+(HOL[k]?' · '+HOL[k]:'')+'</div><div class="dd">'+d.getDate()+'</div></div><div class="col-b">'+
+          (e.length? e.slice(0,5).map(s=>'<button class="ev '+evCls(s)+'" data-modal="schEdit" data-arg="'+s.id+'"><b>'+esc(evLabel(s))+'</b>'+s.start+(s.end?' ~ '+s.end:'')+'</button>').join('')+(e.length>5?'<button class="link small" data-action="schMore" data-d="'+k+'">+'+(e.length-5)+'건</button>':'') : '<div class="none">일정 없음</div>')+'</div></div>'; }).join('')+'</div>'+
+      '<div class="week-list only-m">'+days.map(d=>{ const k=A.fmt(d), e=evs(d);
+        return '<div class="day"><div class="day-h'+(k===D(0)?' today':'')+'"><span'+(d.getDay()===0||HOL[k]?' class="t-red"':'')+'>'+(d.getMonth()+1)+'.'+d.getDate()+' ('+A.WD[d.getDay()]+')'+(HOL[k]?' '+HOL[k]:'')+'</span><button class="link small" data-modal="schAdd" data-arg="|'+k+'">+ 추가</button></div>'+
+          (e.length? e.map(s=>'<div class="ev-row" data-modal="schEdit" data-arg="'+s.id+'"><b style="min-width:92px">'+s.start+(s.end?' ~ '+s.end:'')+'</b><span class="grow'+(s.status==='취소'?' muted':'')+'">'+esc(evLabel(s))+'</span>'+bdg(s.src)+'</div>').join('') : '<div class="none">일정 없음</div>')+'</div>'; }).join('')+'</div>'+
+      legend+'</div>';
+  } else if(view==='month'){
+    const mo = +A.ui.get('sch.m',0);
+    const first = new Date(A.TODAY.getFullYear(), A.TODAY.getMonth()+mo, 1);
+    const start = new Date(first); start.setDate(1-first.getDay());
+    const cells = [...Array(42)].map((_,i)=>{ const d=new Date(start); d.setDate(d.getDate()+i); return d; });
+    const weeks = cells[35].getMonth()!==first.getMonth() ? cells.slice(0,35) : cells;
+    body = '<div class="card"><div class="flex between wrap mb12"><div class="flex"><button class="btn btn-sm" data-set="sch.m" data-val="'+(mo-1)+'" aria-label="이전 달">‹</button><b style="font-size:18px;min-width:120px;text-align:center">'+first.getFullYear()+'년 '+(first.getMonth()+1)+'월</b><button class="btn btn-sm" data-set="sch.m" data-val="'+(mo+1)+'" aria-label="다음 달">›</button></div><button class="btn btn-sm" data-set="sch.m" data-val="0">오늘</button></div>'+
+      '<div class="cal">'+A.WD.map((w,i)=>'<div class="hd"'+(i===0?' style="color:var(--red)"':i===6?' style="color:var(--blue)"':'')+'>'+w+'</div>').join('')+
+      weeks.map(d=>{ const k=A.fmt(d), e=A.data.schedules.filter(s=>s.date===k).sort((a,b)=>a.start<b.start?-1:1);
+        return '<div class="day'+(d.getMonth()!==first.getMonth()?' out':'')+(k===D(0)?' today':'')+(d.getDay()===0?' sun':'')+(HOL[k]?' hol':'')+'" data-modal="schAdd" data-arg="|'+k+'"><span class="d">'+d.getDate()+'</span>'+(HOL[k]?'<span class="hn only-pc">'+HOL[k]+'</span>':'')+
+          e.slice(0,3).map(s=>'<button class="ev '+evCls(s)+'" data-modal="schEdit" data-arg="'+s.id+'">'+s.start+' '+esc(A.maskName(S.dbById(s.dbId).name))+'</button>').join('')+(e.length>3?'<button class="link small" data-action="schMore" data-d="'+k+'">+'+(e.length-3)+'</button>':'')+'</div>'; }).join('')+'</div>'+legend+'</div>';
+  } else {
+    const list = A.data.schedules.slice().sort((a,b)=>(a.date+a.start)<(b.date+b.start)?1:-1);
+    const pg = A.paginate(list,'schl');
+    body = '<div class="card">'+A.table(['날짜','시간','고객','일정 종류','장소','출처','상태'], pg.rows.map(s=>'<tr class="clk" data-modal="schEdit" data-arg="'+s.id+'"><td>'+s.date+' ('+A.WD[A.parseD(s.date).getDay()]+')</td><td>'+s.start+(s.end?' ~ '+s.end:'')+'</td><td>'+esc(A.maskName(S.dbById(s.dbId).name))+'</td><td>'+s.kind+'</td><td>'+esc(s.place||'-')+'</td><td>'+bdg(s.src)+'</td><td>'+bdg(s.status)+'</td></tr>'))+pg.pager+'</div>';
+  }
+  return A.pageHead(['설계사','일정'],'일정','공급업체 확정일정과 내가 등록한 일정을 함께 봅니다.', seg+'<button class="btn btn-primary" data-modal="schAdd" data-arg="|">+ 일정 추가</button>')+body;
+}};
+A.actions.schMore = el=>A.openModal('schDay', el.dataset.d);
+A.modals.schDay = function(k){
+  const d=A.parseD(k), e=A.data.schedules.filter(s=>s.date===k).sort((a,b)=>a.start<b.start?-1:1);
+  return { title:(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+A.WD[d.getDay()]+') 일정 '+e.length+'건', size:'w640',
+    body:A.table(['시간','고객 · 일정','출처','상태'], e.map(s=>'<tr class="clk" data-modal="schEdit" data-arg="'+s.id+'"><td>'+s.start+(s.end?' ~ '+s.end:'')+'</td><td>'+esc(evLabel(s))+'</td><td>'+bdg(s.src)+'</td><td>'+bdg(s.status)+'</td></tr>')),
+    foot:'<button class="btn" data-close>닫기</button><button class="btn btn-primary" data-modal="schAdd" data-arg="|'+k+'">+ 일정 추가</button>' };
+};
+
+/* FP-15 · 16 일정 추가 · 수정 */
+const TIMES = (()=>{ const t=[]; for(let h=7;h<=22;h++){ t.push(A.pad(h)+':00'); t.push(A.pad(h)+':30'); } return t; })();
+function schForm(s, dbId){
+  const dbs = visible();
+  const sel = (id,opts,v,ph)=>'<select class="sel" id="'+id+'" data-onchange="schConflict">'+(ph?'<option value="">'+ph+'</option>':'')+opts.map(o=>{const val=typeof o==='string'?o:o.v,l=typeof o==='string'?o:o.l; return '<option value="'+esc(val)+'"'+(val===v?' selected':'')+'>'+esc(l)+'</option>';}).join('')+'</select>';
+  return '<div class="field"><label>고객 (DB 관리에서 검색)<span class="req">*</span></label>'+sel('sc-db',dbs.map(d=>({v:d.id,l:A.maskName(d.name)+' · '+A.maskPhone(d.phone)+' · '+d.prod})),s?s.dbId:dbId,'고객을 선택하세요').replace('<select','<select data-req="고객"')+'</div>'+
+    '<div class="field"><label>일정 종류<span class="req">*</span></label><div class="radio-group">'+['방문 상담','전화 상담','계약','기타'].map(k=>'<label><input type="radio" name="sc-kind" value="'+k+'"'+((s?s.kind:'방문 상담')===k?' checked':'')+'>'+k+'</label>').join('')+'</div></div>'+
+    '<div class="grid g3"><div class="field"><label>날짜<span class="req">*</span></label><input class="inp" type="date" id="sc-date" data-req="날짜" value="'+(s?s.date.replace(/\./g,'-'):'')+'" data-onchange="schConflict"></div>'+
+    '<div class="field"><label>시작<span class="req">*</span></label>'+sel('sc-start',TIMES,s?s.start:'14:00')+'</div><div class="field"><label>종료</label>'+sel('sc-end',TIMES,s?s.end:'15:00','-')+'</div></div>'+
+    '<div id="sc-warn"></div>'+
+    '<div class="grid g2"><div class="field"><label>장소</label><input class="inp" id="sc-place" value="'+esc(s?s.place:'')+'" placeholder="고객 자택"></div><div class="field"><label>알림</label>'+sel('sc-alarm',['10분 전','30분 전','1시간 전','하루 전'],s?s.alarm:'30분 전')+'</div></div>'+
+    '<div class="field"><label>주소</label><input class="inp" id="sc-addr" value="'+esc(s?s.addr:'')+'" placeholder="서울 강남구 테헤란로 12"></div>'+
+    '<div class="field"><label>메모</label><input class="inp" id="sc-memo" value="'+esc(s?s.memo:'')+'" placeholder="메모 입력"></div>';
+}
+A.modals.schAdd = function(arg){
+  const [dbId, date] = String(arg||'').split('|');
+  return { title:'일정 추가', sub:'방문 · 상담 일정을 등록합니다. 같은 시간 일정이 있으면 바로 알려드려요.', size:'w640', body:schForm(null, dbId),
+    foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="schSave">저장</button>',
+    onOpen:bg=>{ bg.querySelector('#sc-date').value = (date||D(0)).replace(/\./g,'-'); A.actions.schConflict(bg.querySelector('#sc-date')); } };
+};
+A.modals.schEdit = function(id){
+  const s=A.data.schedules.find(x=>x.id===id);
+  return { title:'일정 수정', sub:'등록된 일정을 바꾸거나 삭제합니다.', size:'w640',
+    body:'<div class="info-box mb12">'+s.src+' 일정 · '+s.regAt+' 등록 · 현재 상태 '+s.status+'. 같은 시간 일정이 생기면 저장 전에 바로 안내합니다.</div>'+schForm(s),
+    foot:(s.status==='취소'?'':'<button class="btn btn-danger" style="margin-right:auto" data-action="schDel" data-id="'+id+'">일정 삭제</button>')+'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="schSave" data-id="'+id+'">저장</button>',
+    onOpen:bg=>{ bg._editId=id; A.actions.schConflict(bg.querySelector('#sc-date')); } };
+};
+A.actions.schConflict = el=>{
+  const bg=el.closest('.modal-bg'); if(!bg) return;
+  const date=bg.querySelector('#sc-date').value.replace(/-/g,'.'), st=bg.querySelector('#sc-start').value;
+  const c = A.data.schedules.find(s=>s.id!==bg._editId && s.status!=='취소' && s.date===date && s.start===st);
+  bg.querySelector('#sc-warn').innerHTML = c ? '<div class="warn-box mb12">같은 시간에 일정이 있어요: '+c.date.slice(5)+' '+c.start+' '+esc(evLabel(c))+' ('+c.src+'). 그래도 저장할 수 있습니다.</div>' : '';
+};
+A.actions.schSave = el=>{
+  const bg=el.closest('.modal-bg'), m=bg.querySelector('.modal'); if(!A.check(m)) return;
+  const v = sel=>A.val(m,sel);
+  const st=v('#sc-start'), en=v('#sc-end');
+  if(en && en<=st){ A.toast('종료 시간은 시작 시간보다 뒤여야 해요'); return; }
+  const data={dbId:v('#sc-db'),kind:m.querySelector('input[name="sc-kind"]:checked').value,date:v('#sc-date').replace(/-/g,'.'),start:st,end:en,place:v('#sc-place'),alarm:v('#sc-alarm'),addr:v('#sc-addr'),memo:v('#sc-memo')};
+  const d=S.dbById(data.dbId); const wd=A.WD[A.parseD(data.date).getDay()];
+  if(el.dataset.id){
+    const s=A.data.schedules.find(x=>x.id===el.dataset.id); const was=s.date+' '+s.start;
+    Object.assign(s,data); if(s.status==='취소') s.status='예정';
+    if(s.src==='공급업체 확정' && was!==data.date+' '+st) s.status='변경';
+    d.history.push({at:A.nowStr(),who:me.name,st:'일정 변경 · '+data.date.slice(5)+' ('+wd+') '+st,memo:data.kind+(data.place?' · '+data.place:''),sch:true});
+    A.afterSave('일정을 저장했어요');
+  } else {
+    A.data.schedules.push(Object.assign({id:'C'+Date.now(),src:'설계사 등록',status:'예정',regAt:A.nowStr()},data));
+    d.history.push({at:A.nowStr(),who:me.name,st:'일정 등록 · '+data.date.slice(5)+' ('+wd+') '+st,memo:data.kind+(data.place?' · '+data.place:''),sch:true});
+    A.afterSave('일정을 등록했어요');
+  }
+};
+A.actions.schDel = el=>{
+  const s=A.data.schedules.find(x=>x.id===el.dataset.id);
+  A.confirm({title:'일정 삭제', msg:s.date+' '+s.start+' '+evLabel(s)+'\n일정을 삭제할까요? (취소 상태로 기록이 남아요)', ok:'삭제', danger:true}, ()=>{
+    s.status='취소'; const d=S.dbById(s.dbId); d.history.push({at:A.nowStr(),who:me.name,st:'일정 취소 · '+s.date.slice(5)+' '+s.start,memo:s.kind,sch:true});
+    setTimeout(()=>A.afterSave('일정을 삭제했어요'));
+  });
+};
+
+/* ---------- FP-17 AS 목록 ---------- */
+A.routes.as = {title:'AS', render:()=>{
+  const card=A.ui.get('as.card','전체'), prod=A.ui.get('as.prod','전체'), rs=A.ui.get('as.rs','전체'), q=A.ui.get('as.q','');
+  const all=A.data.as.filter(a=>inPeriod(a.at,'as.per'));
+  const list=all.filter(a=>(card==='전체'||a.status===card)&&(prod==='전체'||a.prod===prod)&&(rs==='전체'||a.reason===rs)&&A.match(q,[a.name,a.dbNo])).sort((a,b)=>a.at<b.at?1:-1);
+  const pg=A.paginate(list,'as');
+  return A.pageHead(['설계사','AS','AS 목록'],'AS','신청한 AS의 심사 결과를 확인하고, 새 AS를 신청합니다.','<button class="btn btn-primary" data-modal="asTarget">+ AS 신청</button>')+
+    A.statCards('as.card',[{k:'전체',l:'전체',n:all.length},{k:'신청',l:'신청',n:all.filter(a=>a.status==='신청').length},{k:'승인',l:'승인',n:all.filter(a=>a.status==='승인').length},{k:'반려',l:'반려',n:all.filter(a=>a.status==='반려').length}],card)+
+    '<div class="card"><div class="filters">'+A.select('as.prod',['전체','보장분석','실손','태아','운전자','암보험'],prod,'상품')+A.select('as.rs',['전체','결번','오번','단박거절','부재','동종업계 종사자','입원','기타'],rs,'AS 사유')+periodSel('as.per')+A.searchBox('as.q','고객명 · DB번호')+'</div>'+
+    A.table(['DB번호','고객명','공급업체','상품','AS 사유','신청일시 ↓','차수','처리일','상태'], pg.rows.map(a=>'<tr class="clk" data-modal="asDetail" data-arg="'+a.id+'"><td><b>'+a.dbNo+'</b></td><td>'+esc(a.name)+'</td><td>'+a.sup+'</td><td>'+a.prod+'</td><td>'+a.reason+'</td><td>'+a.at+'</td><td>'+a.round+'차</td><td>'+a.done+'</td><td>'+bdg(a.status)+(a.status==='승인'?'<span class="sub">AS 승인 · DB 회수</span>':'')+'</td></tr>'))+pg.pager+'</div>';
+}, after:q=>{ if(q.open){ const id=q.open; A.cleanHash(); A.openModal('asDetail',id); } }};
+/* FP-24 AS 신청 대상 DB 선택 */
+A.modals.asTarget = function(){
+  const q=A.ui.get('ast.q',''), sup=A.ui.get('ast.sup','전체'), type=A.ui.get('ast.type','전체');
+  const list = visible().filter(d=>d.type!=='직접 등록' && d.as!=='신청' && d.as!=='승인' && dueInfo(d).left>=0).filter(d=>(sup==='전체'||d.sup===sup)&&(type==='전체'||d.type===type)&&A.match(q,[d.name,A.maskName(d.name),d.id,d.phone]));
+  const pg = A.paginate(list,'ast');
+  return { title:'AS 신청 대상 DB 선택', sub:'현재 담당 중인 DB에서 AS를 신청할 DB를 고릅니다. 선택하면 AS 신청이 열립니다.', size:'w1100',
+    body:'<div class="mb12"><b>신청 가능 DB <span class="t-teal">'+list.length+'건</span></b> <span class="small muted">마감 전 · 심사 중 아닌 DB만 (반려는 재신청으로 표시)</span></div>'+
+      '<div class="filters">'+A.searchBox('ast.q','고객명 · DB번호 · 연락처')+A.select('ast.sup',['전체'].concat(S.SUPS),sup,'공급업체')+A.select('ast.type',['전체','직접 공급','조직 배정'],type,'공급 유형')+'</div>'+
+      A.table(['DB번호','고객명','연락처','공급업체 · 상품','공급 유형','배정일','AS 마감','AS 상태','신청',''], pg.rows.map(d=>{ const due=dueInfo(d), re=d.as==='반려';
+        return '<tr><td><b>'+d.id+'</b></td><td>'+esc(A.maskName(d.name))+'</td><td>'+A.maskPhone(d.phone)+'</td><td>'+d.sup+'<span class="sub">'+esc(d.prodFull)+'</span></td><td>'+bdg(d.type)+'</td><td>'+d.assigned.slice(0,10)+'</td><td><b>'+due.date+'</b><span class="sub">'+(due.left===0?'오늘 마감':'D-'+due.left)+' · 10일</span></td><td>'+(re?bdg('반려 · '+(A.data.as.find(a=>a.id===d.asId)||{round:1}).round+'차','red'):bdg('없음'))+'</td><td>'+(re?bdg('재신청'):bdg('가능'))+'</td>'+
+          '<td>'+(re?'<button class="btn btn-sm" style="'+tealBtn+'" data-modal="asApply" data-arg="'+d.id+'|retry">추가 증빙 · 재신청</button>':'<button class="btn btn-sm btn-primary" data-modal="asApply" data-arg="'+d.id+'">AS 신청</button>')+'</td></tr>'; }),'신청할 수 있는 DB가 없어요')+pg.pager,
+    foot:'<button class="btn" data-close>닫기</button>' };
+};
+/* FP-18 AS 상세 */
+A.modals.asDetail = function(id){
+  const a=A.data.as.find(x=>x.id===id); const d=a.dbId?S.dbById(a.dbId):null;
+  const dl = A.parseD(a.assigned); dl.setDate(dl.getDate()+10); const inPeriodNow = dl>=A.TODAY;
+  const res = a.status==='반려' ? '<div class="card" style="background:var(--red-l);border-color:#f6caca"><div class="flex wrap mb8"><span class="bdg bdg-red">'+a.round+'차 반려</span><span class="small muted">'+a.done+' · '+a.sup+' 심사</span></div><dl class="kv"><dt>반려 사유</dt><dd>'+esc(a.rej||'-')+'</dd><dt>업체 의견</dt><dd>'+esc(a.opinion||'-')+'</dd></dl>'+(inPeriodNow&&d?'<div class="small t-red mt8">AS 기간(~'+A.fmt(dl).slice(5)+') 안에 추가 증빙과 함께 재신청할 수 있습니다.</div>':'<div class="small muted mt8">AS 기간이 끝나 재신청할 수 없어요.</div>')+'</div>'
+    : a.status==='승인' ? '<div class="card" style="background:var(--teal-l);border-color:#bfe3dc"><div class="flex wrap mb8"><span class="bdg bdg-solid">'+a.round+'차 승인</span><span class="small muted">'+a.done+' · '+a.sup+' 심사</span></div><dl class="kv"><dt>처리 결과</dt><dd>승인 — 대체 DB 1건 공급</dd><dt>원래 DB</dt><dd>목록에서 숨김 (회수)</dd></dl></div>'
+    : '<div class="card" style="background:var(--orange-l);border-color:#f8d7b0"><span class="bdg bdg-orange">'+a.round+'차 심사 대기</span><div class="small muted mt8">공급업체가 심사 중이에요. 결과가 나오면 알림으로 알려드려요.</div></div>';
+  return { title:'AS 상세 — '+esc(a.name)+' ('+a.dbNo+')', sub:(d?esc(d.prodFull):a.prod+' DB')+' · '+a.sup+' · 배정 '+a.assigned, size:'w900',
+    body:'<div class="grid gc-e">'+
+      '<div class="card" style="background:#f7f8fa"><div class="card-h"><h3>DB 정보</h3></div><dl class="kv"><dt>고객명</dt><dd>'+esc(a.name)+'</dd><dt>연락처</dt><dd>'+(d?A.maskPhone(d.phone):'010-****-2323')+'</dd><dt>상품</dt><dd>'+(d?esc(d.prodFull):a.prod)+'</dd><dt>공급업체</dt><dd>'+a.sup+'</dd><dt>공급 유형</dt><dd>'+(d?d.type:'직접 공급')+'</dd><dt>배정일시</dt><dd>'+a.assigned+'</dd><dt>상담상태</dt><dd>'+(d?d.st:'-')+'</dd><dt>AS 기간</dt><dd>~ '+A.fmt(dl)+'</dd></dl></div>'+
+      '<div class="grid" style="align-content:start">'+res+
+        '<div class="card"><div class="card-h"><h3>'+a.round+'차 신청 내용 · '+a.at+'</h3></div><dl class="kv"><dt>AS 사유</dt><dd>'+bdg(a.reason,'teal')+'</dd></dl><div class="info-box mt8" style="color:var(--text)">'+esc(a.desc||'통화 기록과 증빙을 첨부했습니다.')+'</div>'+
+          '<div class="flabel mt12">첨부파일</div>'+(a.files.length?a.files.map(f=>'<div class="file-row"><span class="fn">'+esc(f)+'</span><button class="btn btn-sm" data-modal="imgView" data-arg="'+esc(f)+'">보기</button><button class="mini-btn" data-action="download" data-name="'+esc(f)+'" aria-label="내려받기">⬇</button></div>').join(''):'<div class="small muted">첨부 없음</div>')+'</div>'+
+      '</div></div>'+
+      '<div class="steps mt16"><span class="on">'+a.round+'차 신청 '+a.at.slice(5,10)+'</span><i>›</i><span class="'+(a.status==='신청'?'on':'')+'">공급업체 심사</span><i>›</i>'+(a.status==='반려'?'<span class="bad">반려 '+a.done.slice(5)+'</span><i>›</i><span>재신청</span>':a.status==='승인'?'<span class="on">승인 '+a.done.slice(5)+'</span><i>›</i><span>대체 DB 공급</span>':'<span>결과</span>')+'</div>',
+    foot:'<button class="btn" data-close>닫기</button>'+(a.status==='반려'&&inPeriodNow&&d?'<button class="btn btn-primary" data-modal="asApply" data-arg="'+d.id+'|retry">추가 증빙 · 재신청</button>':'') };
+};
+
+/* ---------- FP-20 · 21 · 23 기본설정 ---------- */
+const setTabs = cur => '<div class="tabs"><button class="'+(cur==='me'?'on':'')+'" data-go="#/me">내 정보</button><button class="'+(cur==='company'?'on':'')+'" data-go="#/company">회사 정보</button></div>';
+A.routes.me = {title:'내 정보', render:()=>A.pageHead(['설계사','기본설정','내 정보'],'기본설정','내 정보와 소속 회사 정보를 확인하고 수정합니다.','<a class="btn btn-primary" href="#/me-edit">✎ 내 정보 수정</a>')+setTabs('me')+
+  '<div class="grid gc-c">'+
+    '<div class="card"><div class="flex mb16"><span class="avatar" style="width:56px;height:56px;flex-basis:56px;font-size:22px">'+esc(me.name[0])+'</span><div><div style="font-size:18px;font-weight:800">'+esc(me.name)+'</div><div class="small muted">'+esc(me.grade)+' · '+esc(me.duty)+' · '+esc(me.org.replace(' · ',' '))+'</div></div></div>'+
+      '<dl class="kv"><dt>아이디 (사번)</dt><dd>'+me.id+'</dd><dt>이름</dt><dd>'+esc(me.name)+'</dd><dt>연락처</dt><dd>'+me.phone+' <span class="bdg bdg-teal">대표 · 로그인 인증 · 알림톡 수신</span></dd><dt>이메일</dt><dd>'+esc(me.email)+'</dd><dt>직급</dt><dd>'+esc(me.grade)+'</dd><dt>직책</dt><dd>'+esc(me.duty)+'</dd><dt>소속</dt><dd>'+esc(me.org)+'</dd><dt>비밀번호</dt><dd>•••••••• <span class="small muted">최근 변경 '+me.pwAt+'</span></dd><dt>가입일</dt><dd>'+me.joined+'</dd></dl></div>'+
+    '<div class="card"><div class="card-h"><h3>최근 로그인</h3></div><ul class="sum-list"><li><span>'+D(0,'08:52')+'</span><span class="muted">PC · Chrome</span></li><li><span>'+D(-1,'19:10')+'</span><span class="muted">모바일 · Safari</span></li><li><span>'+D(-1,'08:47')+'</span><span class="muted">PC · Chrome</span></li><li><span>'+D(-2,'08:50')+'</span><span class="muted">PC · Chrome</span></li><li><span>'+D(-3,'09:02')+'</span><span class="muted">PC · Chrome</span></li></ul></div>'+
+  '</div>'};
+A.routes['me-edit'] = {title:'내 정보 수정', render:()=>A.pageHead(['설계사','기본설정','내 정보','수정'],'기본설정','내 정보와 소속 회사 정보를 확인하고 수정합니다.')+setTabs('me')+
+  '<div class="grid gc-d">'+
+    '<div class="card" id="me-form"><div class="card-h"><h3>내 정보 수정</h3></div>'+
+      '<div class="field"><label>아이디 (사번)</label><div class="row-inline"><input class="inp" value="'+me.id+'" disabled><span class="small muted" style="white-space:nowrap">아이디는 변경할 수 없습니다</span></div></div>'+
+      '<div class="field"><label>이름<span class="req">*</span></label><input class="inp" id="me-name" value="'+esc(me.name)+'" data-req="이름"></div>'+
+      '<div class="field"><label>대표 휴대폰</label><div class="row-inline"><input class="inp" value="'+me.phone+'" disabled><button class="btn" style="'+tealBtn+'" data-modal="phoneChange">대표 변경</button></div><div class="small t-teal mt8">본인만 변경 · 새 번호 인증 후 저장</div></div>'+
+      '<div class="field"><label>이메일<span class="req">*</span></label><input class="inp" id="me-email" value="'+esc(me.email)+'" data-req="이메일"></div>'+
+      '<div class="grid g2"><div class="field"><label>직급</label><select class="sel" id="me-grade">'+['FC','책임','팀장','지점장'].map(o=>'<option'+(o===me.grade?' selected':'')+'>'+o+'</option>').join('')+'</select></div><div class="field"><label>직책</label><select class="sel" id="me-duty">'+['설계사','팀장'].map(o=>'<option'+(o===me.duty?' selected':'')+'>'+o+'</option>').join('')+'</select></div></div>'+
+      '<div class="field"><label>비밀번호</label><div class="row-inline"><input class="inp" value="••••••••" disabled><button class="btn" data-modal="pwReset">비밀번호 재설정</button></div></div>'+
+      '<div class="flex" style="justify-content:flex-end"><a class="btn" href="#/me">취소</a><button class="btn btn-primary" data-action="meSave">저장</button></div></div>'+
+    '<div class="card"><div class="card-h"><h3>연락처 · 알림톡</h3><span class="small muted">대표</span></div>'+
+      me.phones.map((p,i)=>'<div class="file-row"><span class="bdg '+(p.k==='휴대폰'?'bdg-blue':'')+'">'+p.k+'</span><span class="fn">'+esc(p.n)+'<span class="fm" style="display:block;font-weight:400">'+esc(p.m||'')+'</span></span>'+(p.rep?'<span class="bdg bdg-teal">대표</span>':'<button class="mini-btn x" data-action="phoneDel" data-i="'+i+'" aria-label="삭제">✕</button>')+'</div>').join('')+
+      '<button class="btn btn-sm mt8" style="'+tealBtn+'" data-modal="phoneAdd">＋ 전화번호 추가</button>'+
+      '<div class="flabel mt16">알림톡으로 받을 알림</div><div class="grid" style="gap:8px">'+[['a','DB 배정 · 회수'],['b','일정 알림'],['c','AS 심사 결과']].map(t=>'<label class="chk"><input type="checkbox" data-onchange="talk" data-k="'+t[0]+'"'+(me.talk[t[0]]?' checked':'')+'>'+t[1]+'</label>').join('')+'</div>'+
+      '<div class="ok-box mt12">대표 휴대폰은 본인만 바꿀 수 있습니다 — [대표 변경]으로 새 번호에 인증번호를 받아 확인하면 저장됩니다. 로그인 인증번호와 모든 알림톡이 이 번호로 갑니다.</div></div>'+
+  '</div>'};
+A.actions.talk = el=>{ me.talk[el.dataset.k]=el.checked; A.toast('알림톡 설정을 바꿨어요'); };
+A.actions.meSave = ()=>{
+  const f=A.$('#me-form'); if(!A.check(f)) return;
+  const em=A.val(f,'#me-email'); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ A.toast('이메일 형식을 확인해 주세요'); return; }
+  me.name=A.val(f,'#me-name'); me.email=em; me.grade=A.val(f,'#me-grade'); me.duty=A.val(f,'#me-duty');
+  A.cfg.user.name=me.name; A.cfg.user.initial=me.name[0];
+  A.go('#/me'); A.toast('내 정보를 저장했어요');
+};
+A.cfg.onPhoneChange = v=>{ me.phone=v; me.phones[0].n=v; A.rerender(); };
+A.modals.phoneAdd = ()=>({ title:'전화번호 추가', body:'<div class="field"><label>구분</label><div class="radio-group"><label><input type="radio" name="pa-k" value="휴대폰" checked>휴대폰</label><label><input type="radio" name="pa-k" value="일반전화">일반전화</label></div></div><div class="field"><label>번호<span class="req">*</span></label><input class="inp" id="pa-n" inputmode="tel" placeholder="010-0000-0000" data-req="번호"></div><div class="field"><label>메모</label><input class="inp" id="pa-m" placeholder="예: 업무용"></div><div class="info-box">일반전화로는 알림톡을 받을 수 없어요.</div>',
+  foot:'<button class="btn" data-close>취소</button><button class="btn btn-primary" data-action="phoneAddOk">추가</button>' });
+A.actions.phoneAddOk = el=>{
+  const m=el.closest('.modal'); if(!A.check(m)) return;
+  const n=A.val(m,'#pa-n'); if(!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(n)){ A.toast('번호 형식을 확인해 주세요'); return; }
+  const nn=n.replace(/^(\d{2,3})-?(\d{3,4})-?(\d{4})$/,'$1-$2-$3');
+  if(me.phones.some(p=>p.n===nn)){ A.toast('이미 등록된 번호예요'); return; }
+  me.phones.push({k:m.querySelector('input[name="pa-k"]:checked').value,n:nn,m:A.val(m,'#pa-m')});
+  A.afterSave('전화번호를 추가했어요');
+};
+A.actions.phoneDel = el=>{ const p=me.phones[+el.dataset.i]; A.confirm({title:'전화번호 삭제',msg:p.n+' 번호를 삭제할까요?',ok:'삭제',danger:true},()=>{ me.phones.splice(+el.dataset.i,1); setTimeout(()=>{A.rerender(); A.toast('삭제했어요');}); }); };
+A.routes.company = {title:'회사 정보', render:()=>A.pageHead(['설계사','기본설정','회사 정보'],'기본설정','내 정보와 소속 회사 정보를 확인하고 수정합니다.')+setTabs('company')+
+  '<div class="grid gc-c">'+
+    '<div class="card"><div class="card-h"><h3>소속 회사</h3></div><dl class="kv"><dt>회사명</dt><dd>한빛GA</dd><dt>대표자</dt><dd>이한빛</dd><dt>사업자등록번호</dt><dd>123-45-67890</dd><dt>대리점 등록번호</dt><dd>GA-2024-00117</dd><dt>주소</dt><dd>서울 강남구 테헤란로 152, 8층</dd><dt>대표 전화</dt><dd>02-555-1200</dd><dt>소속 지점</dt><dd>강남지점</dd><dt>지점 주소</dt><dd>서울 강남구 역삼로 45, 3층</dd></dl></div>'+
+    '<div class="card"><div class="card-h"><h3>문의 담당자</h3></div><dl class="kv"><dt>지점 관리자</dt><dd><b>박지점</b> · 010-3344-1200</dd><dt>조직 관리자</dt><dd><b>최조직</b> · 02-555-1210</dd></dl></div>'+
+  '</div><div class="info-box mt16">회사 정보는 조회만 할 수 있습니다. 변경이 필요하면 조직 관리자에게 요청해 주세요 (조직 관리 Portal에서 관리).</div>'};
+
+A.start();
+})();
+</script>
+</body>
+</html>
